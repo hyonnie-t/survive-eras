@@ -23,21 +23,53 @@ const Logic = (() => {
     return {
       charName: "", eraIdx: 0, stepIdx: 0, node: null, lamps: LAMPS,
       flags: {}, cards: [], visited: {}, extraLook: {}, dead: {}, eventDeaths: {},
-      path: [], deathLog: [], dex: [], rescues: [], essays: {}, ending: "",
+      path: [], deathLog: [], dex: [], rescues: [],
       pendingDeath: null, pendingReal: null, atEnding: false, submitted: false, explore: false,
-      lampsLost: 0, doneEvents: [], trialMiss: []
+      lampsLost: 0, doneEvents: [], trialMiss: [],
+      relics: {}, relicUsed: {}, relicAt: {}, keys: [], times: {}, early: false, essayEra: 0, essay: ""
     };
   }
 
   /* 모드에 따른 시대 진행표: 유연 사건은 mode 3에서만 */
   function flowOf(era, events, mode) {
-    return era.flow.filter(f => f.essay || mode >= 3 || events[f].tier === "공통");
+    return era.flow.filter(f => f.relic || mode >= 3 || events[f].tier === "공통");
   }
 
-  /* 이 갈림길에서 한 번 죽었고 아직 죽는 길이 남아 있을 때 귓속말을 보여 준다 */
+  /* 🔑 길: 그 사료를 모았을 때만 고를 수 있다 */
+  function isLocked(st, ch) { return !!ch.need && !st.cards.includes(ch.need); }
+
+  /* ── 유품: 시대 끝에 사료 1장과 한 문장을 남기면, 바로 다음 시대에서 한 번 돕는다 ── */
+  function leaveRelic(st, eraId, card, text) { st.relics[eraId] = { card, text }; }
+  /* 지금 시대에서 쓸 수 있는 유품(앞 시대에서 남긴 것, 아직 안 쓴 것). 없으면 null */
+  function relicFor(st, eraId) {
+    if (st.explore || st.relicUsed[eraId]) return null;
+    const r = st.relics[eraId - 1];
+    return r && r.card ? r : null;
+  }
+  /* 유품 꺼내기: 이 갈림길의 어긋난 길 하나를 지운다. 등불은 꺼지지 않고 도감에도 안 들어간다 */
+  function relicPath(st, eraId, nodeId, node, deaths) {
+    if (!relicFor(st, eraId)) return null;
+    const dead = st.dead[nodeId] || [];
+    const bad = node.choices.find(c => c.death && deaths[c.death].kind === "slip" && !dead.includes(c.id));
+    if (!bad) return null;
+    st.dead[nodeId] = dead.concat(bad.id);
+    st.relicUsed[eraId] = "path"; st.relicAt = Object.assign({}, st.relicAt, { [eraId]: nodeId });
+    return bad.id;
+  }
+  /* 등불이 다 꺼졌는데 유품이 남아 있으면, 유품이 등불 하나를 켠다 */
+  function relicLamp(st, eraId) {
+    const r = relicFor(st, eraId);
+    if (!r || st.lamps > 0) return null;
+    st.lamps = 1;
+    st.relicUsed[eraId] = "lamp"; st.relicAt = Object.assign({}, st.relicAt, { [eraId]: st.node });
+    return r;
+  }
+
+  /* 귓속말: 어긋난 길이 남은 갈림길에서, 여기서 이미 한 번 죽었거나 등불이 하나 남았을 때 들린다.
+     어긋난 길이 하나뿐인 갈림길(5곳)은 «죽은 뒤»만으로는 한 번도 안 나와서 «등불 하나»를 더했다(2026-12-22) */
   function showWhisper(st, nodeId, node, deaths) {
     const dead = st.dead[nodeId] || [];
-    if (!dead.length || !node.whisper) return false;
+    if (!node.whisper || !(dead.length || (!st.explore && st.lamps === 1))) return false;
     return node.choices.some(c => c.death && deaths[c.death].kind === "slip" && !dead.includes(c.id));
   }
 
@@ -48,7 +80,7 @@ const Logic = (() => {
     const ch = node.choices.find(c => c.id === choiceId);
     if (!ch) throw new Error("없는 선택지: " + choiceId);
     const dead = st.dead[nodeId] || [];
-    if (dead.includes(choiceId)) return { type: "blocked" };
+    if (dead.includes(choiceId) || isLocked(st, ch)) return { type: "blocked" };
     if (ch.death && deaths[ch.death].kind === "slip") {
       st.dead[nodeId] = dead.concat(choiceId);
       addDex(st, ch.death);
@@ -61,6 +93,7 @@ const Logic = (() => {
     node.choices.forEach(c => (c.flags || []).forEach(f => { delete st.flags[f]; }));
     (ch.flags || []).forEach(f => { st.flags[f] = true; });
     recordPath(st, nodeId, node, ch, event);
+    if (ch.need && !st.keys.includes(nodeId)) st.keys.push(nodeId);
     if (ch.death) { // 역사 속 죽음
       addDex(st, ch.death);
       st.deathLog.push({ id: ch.death, node: nodeId });
@@ -75,7 +108,7 @@ const Logic = (() => {
   /* 같은 갈림길은 한 줄만 남긴다: 새로고침·되감기로 다시 지나가도 기록이 불어나지 않는다 */
   function recordPath(st, nodeId, node, ch, event) {
     if (st.explore) return;
-    const row = { node: nodeId, event, q: node.q, pick: ch.id, t: ch.t, memory: !!ch.death };
+    const row = { node: nodeId, event, q: node.q, pick: ch.id, t: ch.t, memory: !!ch.death, key: !!ch.need };
     const i = st.path.findIndex(p => p.node === nodeId);
     if (i >= 0) st.path[i] = row; else st.path.push(row);
   }
@@ -145,6 +178,11 @@ const Logic = (() => {
       if (n.look) n.look.spots.forEach(s => { st.cards = st.cards.filter(c => c !== s.card); });
     });
     st.eventDeaths[eventId] = 0;
+    /* 이 사건에서 쓴 유품은 돌려주고, 지나온 길과 🔑 기록도 이 사건 것만 지운다 */
+    const mine = id => String(id).startsWith(ev.start.split("_")[0] + "_");
+    Object.keys(st.relicAt || {}).forEach(e => { if (mine(st.relicAt[e])) { delete st.relicUsed[e]; delete st.relicAt[e]; } });
+    st.keys = st.keys.filter(k => !mine(k));
+    st.path = st.path.filter(p => !mine(p.node));
   }
 
   /* 제출 요약 */
@@ -159,6 +197,8 @@ const Logic = (() => {
     const slips = Object.keys(deaths).filter(k => deaths[k].kind === "slip");
     if (st.lampsLost === 0) out.push("등불을 하나도 끄지 않고 건넌 사람");
     if (st.rescues.length) out.push("친구 덕에 다시 일어선 사람");
+    if (Object.keys(st.relicUsed).length) out.push("지난 생의 유품으로 길을 찾은 사람");
+    if (st.keys.length) out.push("사료로 새 길을 연 사람");
     if (slips.length && slips.every(k => st.dex.includes(k))) out.push("어긋난 죽음을 모두 본 사람");
     return out;
   }
@@ -171,7 +211,7 @@ const Logic = (() => {
       const x = deaths[d.id];
       if (!x || x.kind !== "slip" || seen["d:" + d.id]) return;
       seen["d:" + d.id] = true;
-      out.push({ kind: "slip", era: x.era, title: x.title, why: x.why, p: x.p });
+      out.push({ kind: "slip", era: x.era, title: x.title, why: x.why, p: x.p, calm: x.tone === "calm" });
     });
     (st.trialMiss || []).forEach(m => {
       const c = cards[m.card], n = nodes[m.node];
@@ -182,5 +222,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, flowOf, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
+  return { LAMPS, hash, shuffled, newState, flowOf, isLocked, leaveRelic, relicFor, relicPath, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
 })();

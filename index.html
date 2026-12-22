@@ -12,78 +12,86 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="671">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7-scene">
+<link rel="preload" href="fonts/Tenada.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="previewBar" class="preview-bar" hidden>미리보기 모드 — 저장되지 않아. 활동을 다 안 해도 넘어갈 수 있어.</div>
 
-<!-- 늘 보이는 머리띠: 시대·사건·등불·사료·도감 (Sticky) -->
+<!-- 늘 보이는 머리띠: 시대·등불·사료·도감 (Sticky) -->
 <header id="topbar" class="topbar" hidden>
   <div class="wrap bar">
     <span id="tbEra" class="tb-era"></span>
     <span id="tbLamps" class="tb-lamps" aria-label="남은 등불"></span>
-    <button id="tbCards" class="tb-btn" type="button">📜 <b id="tbCardN">0</b></button>
-    <button id="tbDex" class="tb-btn" type="button">💀 <b id="tbDexN">0</b></button>
+    <button id="tbCards" class="tb-btn" type="button" aria-label="모은 사료 보기">📜 <b id="tbCardN">0</b></button>
+    <button id="tbDex" class="tb-btn" type="button" aria-label="도감 보기">💀 <b id="tbDexN">0</b></button>
     <button id="tbSound" class="tb-btn" type="button" aria-pressed="false" aria-label="효과음 켜기">🔇</button>
   </div>
 </header>
 
 <main class="wrap page">
 
-  <!-- 시작 -->
+  <!-- 시작: 왼쪽 표지, 오른쪽 입력(가로) -->
   <section id="s0" class="screen">
-    <div class="hero">
-      <p class="eyebrow">3학년 한국사 총복습 · 비상교육 역사②</p>
-      <h1>⏳ 시대를 건너 살아남기</h1>
-      <p class="lead">선사 시대부터 오늘까지, 시대마다 다시 태어나 갈림길을 건너는 게임이야.<br>그 시대를 잘못 알면 죽어. 시대마다 등불은 3개뿐이야.</p>
-    </div>
-    <figure class="cover-banner"><img src="cover.webp" width="1200" height="671" alt="" decoding="async"></figure>
-    <div class="card">
-      <h2>🪪 누구니?</h2>
-      <p id="knownWho" class="known-who" hidden></p>
-      <div id="idFields">
-      <label for="sid">학번 (5자리, 예: 30512)</label>
-      <input id="sid" inputmode="numeric" maxlength="5" autocomplete="off">
-      <label for="sname">이름</label>
-      <input id="sname" autocomplete="off">
+    <div class="start">
+      <div class="hero">
+        <figure class="cover-banner"><img src="cover.webp" width="1200" height="671" alt="" decoding="async"></figure>
+        <p class="eyebrow on-night">3학년 한국사 총복습</p>
+        <h1>시대를 건너 살아남기</h1>
+        <p class="lead">선사 시대부터 오늘까지, 시대마다 다시 태어나 갈림길을 건너는 게임이야. 그 시대를 잘못 알면 등불이 꺼져.</p>
       </div>
-      <p id="startErr" class="err" role="alert"></p>
-      <button id="startBtn" class="btn wide" type="button">시작하기</button>
-      <button id="pvJump" class="btn ghost wide" type="button" hidden>미리보기: 사건 골라서 보기</button>
+      <div class="card">
+        <h2>누구니?</h2>
+        <p id="knownWho" class="known-who" hidden></p>
+        <div id="idFields">
+        <label for="sid">학번 (5자리)</label>
+        <input id="sid" inputmode="numeric" maxlength="5" autocomplete="off">
+        <label for="sname">이름</label>
+        <input id="sname" autocomplete="off">
+        </div>
+        <p id="startErr" class="err" role="alert"></p>
+        <button id="startBtn" class="btn wide" type="button">시작하기</button>
+        <button id="pvJump" class="btn ghost wide" type="button" hidden>미리보기: 사건 골라서 보기</button>
+        <p class="foot-note">말을 거는 사람들은 꾸며 낸 인물이야. 역사 사실은 교과서(비상교육 역사②)에서 가져왔고, 장면 그림은 상상해서 그린 거야.</p>
+      </div>
     </div>
-    <p class="foot-note">주인공과 주변 사람들은 꾸며 낸 인물이야. 역사 사실은 교과서에서 가져왔어. 장면 그림은 분위기를 살리려고 상상해서 그린 거야.</p>
   </section>
 
-  <!-- 캐릭터 이름 -->
+  <!-- 주인공 이름 -->
   <section id="s1" class="screen" hidden>
-    <div class="card">
-      <h2>🧑‍🎨 시대를 건널 이름</h2>
-      <p class="note">실명 말고, 시대를 건널 주인공의 이름을 지어 줘.</p>
+    <div class="card narrow">
+      <h2>시대를 건널 이름</h2>
+      <p class="note">실명 말고, 주인공의 이름을 지어 줘.</p>
       <label for="charName">주인공 이름 (2~8자)</label>
       <input id="charName" maxlength="8" autocomplete="off">
-      <div class="rule-box">
-        <p><b>🏮 등불</b> 시대를 잘못 알면 등불이 하나 꺼지고 그 갈림길로 돌아와. 시대마다 3개야.</p>
-        <p><b>📜 사료</b> 둘러볼 수 있는 곳은 정해져 있어. 모은 사료는 근거를 댈 때 써. 틀린 사료를 내도 등불이 꺼져.</p>
-        <p><b>💀 도감</b> 죽음도 모여. 어떤 죽음이 있는지 찾아봐.</p>
-        <p><b>🛟 구출</b> 등불이 다 꺼지면 옆 친구를 불러.</p>
-      </div>
+      <dl class="rule-box">
+        <div><dt>🏮 등불</dt><dd>시대마다 3개. 시대와 어긋난 길을 고르면 하나 꺼지고 그 갈림길로 돌아와.</dd></div>
+        <div><dt>📜 사료</dt><dd>둘러보면 모여. 근거로 내밀거나, 🔑 새 길을 열 수 있어.</dd></div>
+        <div><dt>🎁 유품</dt><dd>시대가 끝날 때 사료 하나를 남기면 다음 생에서 너를 도와줘.</dd></div>
+        <div><dt>🛟 구출</dt><dd>등불이 다 꺼지면 옆 친구를 불러.</dd></div>
+      </dl>
       <p id="s1Err" class="err" role="alert"></p>
-      <button id="s1Next" class="btn wide" type="button">다시 태어나기 →</button>
+      <button id="s1Next" class="btn wide" type="button">첫 번째 생 시작하기</button>
     </div>
   </section>
 
   <!-- 시대 카드 -->
   <section id="s2" class="screen" hidden>
-    <div id="eraCard" class="era-card">
+    <div id="eraCard" class="era-card narrow">
+      <figure class="art art-era"><img id="eraArt" width="1200" height="675" alt="" decoding="async"></figure>
       <p class="eyebrow" id="eraNo"></p>
       <h2 id="eraTitle"></h2>
       <p id="eraSpan" class="era-span"></p>
       <p id="eraIntro" class="era-intro"></p>
-      <p id="eraLocked" class="locked" hidden>🔒 이 시대는 다음 시간에 열려. 지금까지 한 건 저장돼 있어. 선생님 신호를 기다려 줘.</p>
-      <button id="eraGo" class="btn wide" type="button">이 시대에서 눈을 뜬다 →</button>
+      <div id="eraRelic" class="era-relic" hidden>
+        <b id="eraRelicT"></b>
+        <p id="eraRelicS"></p>
+        <p class="note">갈림길에서 꺼내면 어긋난 길 하나를 지워 줘. 안 꺼내면 등불이 다 꺼졌을 때 하나를 켜 줘.</p>
+      </div>
+      <p id="eraLocked" class="locked" hidden>🔒 이 시대는 다음 시간에 열려. 지금까지 한 건 저장돼 있어.</p>
+      <button id="eraGo" class="btn wide" type="button">이 시대에서 눈을 뜬다</button>
+      <button id="eraWait" class="btn wide" type="button" hidden>기다리는 동안 안 가 본 길 가 보기</button>
+      <button id="eraFinish" class="link-btn" type="button" hidden>시간이 다 됐으면, 여기까지 하고 마무리하기</button>
     </div>
   </section>
 
@@ -91,7 +99,6 @@
   <section id="sPlay" class="screen" hidden>
     <div class="play">
       <div id="stage" class="stage">
-        <!-- 장면 틀(2026-11-09): 사건마다 배경 그림 + 지금 말하는 사람 그림. 글자 없는 분위기 그림이라 alt="" -->
         <div id="scene" class="scene" aria-hidden="true">
           <img id="sceneBg" class="scene-bg" alt="" decoding="async">
           <figure id="sceneWho" class="scene-who" hidden><img id="sceneFace" alt="" decoding="async"><figcaption id="sceneName"></figcaption></figure>
@@ -99,38 +106,38 @@
         <p class="eyebrow" id="scYear"></p>
         <h2 id="scTitle"></h2>
         <p class="role" id="scRole"></p>
-        <button id="exitExplore" class="link-btn" type="button" hidden>자유 탐험 목록으로</button>
+        <button id="exitExplore" class="link-btn" type="button" hidden>사건 목록으로</button>
         <div id="log" class="log" aria-live="polite"></div>
         <button id="nextBtn" class="next-btn" type="button" hidden>눌러서 계속 ▼</button>
       </div>
       <div id="panel" class="panel" hidden>
         <p id="panelQ" class="panel-q"></p>
-        <p id="panelNote" class="note"></p>
+        <p id="panelNote" class="note on-night"></p>
         <div id="panelBody" class="choices"></div>
         <p id="panelReply" class="reply" hidden></p>
         <div id="panelWords" class="words" hidden></div>
-        <button id="panelNext" class="btn wide" type="button" hidden>이제 움직인다 →</button>
+        <button id="panelNext" class="btn wide" type="button" hidden>다음으로</button>
       </div>
     </div>
   </section>
 
-  <!-- 어긋난 죽음 -->
+  <!-- 어긋난 죽음(담담한 판은 .calm) -->
   <section id="sDeath" class="screen" hidden>
-    <div class="death card">
-      <div class="skull">💀</div>
-      <p class="eyebrow on-dark">새로운 죽음이 도감에 남았다</p>
+    <div id="deathCard" class="death card narrow">
+      <div id="deathIcon" class="skull">💀</div>
+      <p id="deathEyebrow" class="eyebrow on-night"></p>
       <h2 id="deathTitle"></h2>
       <p id="deathWhy" class="death-why"></p>
       <p id="deathPage" class="rs-page"></p>
       <p class="lamps-big" id="deathLamps" aria-label="남은 등불"></p>
-      <button id="deathNext" class="btn wide alt" type="button">그 갈림길로 돌아간다</button>
+      <button id="deathNext" class="btn wide" type="button">그 갈림길로 돌아가기</button>
     </div>
   </section>
 
   <!-- 역사 속 죽음 -->
   <section id="sMemory" class="screen" hidden>
-    <div class="memory card">
-      <p class="eyebrow">기억</p>
+    <div class="memory card narrow">
+      <p class="eyebrow on-night">기억</p>
       <h2 id="memTitle"></h2>
       <p id="memWhy" class="mem-why"></p>
       <p id="memPage" class="rs-page"></p>
@@ -140,64 +147,63 @@
 
   <!-- 구출 -->
   <section id="sRescue" class="screen" hidden>
-    <div class="card rescue-card">
+    <div class="card rescue-card narrow">
       <h2>🛟 등불이 모두 꺼졌어</h2>
-      <p>옆 친구를 불러 줘. 친구가 자기가 모은 사료를 보여 주면서 이 갈림길을 말로 설명해 주는 거야.</p>
+      <p>옆 친구를 불러 줘. 친구가 모은 사료를 보여 주면서 이 갈림길을 말로 설명해 주는 거야.</p>
       <p class="rescue-where" id="rescueWhere"></p>
       <ul class="path-list" id="rescueChoices"></ul>
       <label for="friendSid">설명을 들었으면, 친구가 자기 학번을 넣어 줘</label>
       <input id="friendSid" inputmode="numeric" maxlength="5" autocomplete="off">
       <p id="rescueErr" class="err" role="alert"></p>
-      <button id="rescueBtn" class="btn wide alt" type="button">등불 다시 켜기</button>
-      <button id="restartBtn" class="btn ghost wide" type="button">친구를 못 부르겠어 — 이 사건을 처음부터 다시</button>
+      <button id="rescueBtn" class="btn wide" type="button">등불 다시 켜기</button>
+      <button id="restartBtn" class="btn ghost wide" type="button">혼자 할래 — 이 사건을 처음부터 다시</button>
     </div>
   </section>
 
   <!-- 실제 역사 -->
   <section id="sReal" class="screen" hidden>
-    <div class="real-card card">
+    <div class="real-card card narrow">
       <p class="eyebrow">실제 역사</p>
       <h2 id="realTitle"></h2>
       <div id="realMine" class="real-mine">
-        <b class="real-mine-t">🧭 내가 고른 길</b>
+        <b class="real-mine-t">내가 고른 길</b>
         <ul id="realMineList" class="path-list"></ul>
       </div>
       <div id="realGuess" class="real-guess">
         <p>실제로는 어떻게 됐을까? 먼저 짐작해 보고 펼쳐 봐.</p>
-        <button id="realOpen" class="btn wide alt" type="button">📖 실제 역사 펼치기</button>
+        <button id="realOpen" class="btn wide" type="button">📖 실제 역사 펼치기</button>
       </div>
       <div id="realShown" hidden>
         <div id="realBody"></div>
         <p id="realPage" class="rs-page"></p>
-        <button id="realNext" class="btn wide" type="button">다음으로 →</button>
+        <button id="realNext" class="btn wide" type="button">다음으로</button>
       </div>
     </div>
   </section>
 
-  <!-- 서술형 -->
+  <!-- 유품 -->
   <section id="s5" class="screen" hidden>
     <div class="split">
       <div class="col-src">
         <div class="card">
-          <p class="eyebrow" id="esEra"></p>
-          <h2 id="esQ"></h2>
-          <p id="esGuide" class="note"></p>
-          <div id="esOpts" class="es-opts"></div>
-        </div>
-        <div class="card" id="esPathCard">
-          <h3>🧭 네가 지나온 길</h3>
-          <ul id="esPath" class="path-list"></ul>
+          <figure class="art art-relic"><img src="scenes/relic.webp" loading="lazy" width="1200" height="678" alt="" decoding="async"></figure>
+          <h2 id="rlEra"></h2>
+          <p id="rlGuide"></p>
+          <div id="rlCards" class="choices"></div>
         </div>
       </div>
       <div class="col-write">
         <div class="card">
-          <button id="esHintBtn" class="link-btn" type="button">💡 막막하면 힌트 보기</button>
-          <p id="esHint" class="hint" hidden></p>
-          <label for="esText">내 선택과 까닭 (2~3문장)</label>
-          <textarea id="esText" rows="5"></textarea>
-          <p class="count"><span id="esCount">0</span>자</p>
+          <label for="rlText" id="rlLabel"></label>
+          <textarea id="rlText" rows="3" maxlength="120"></textarea>
+          <p class="count"><span id="rlCount">0</span>자</p>
           <p id="s5Err" class="err" role="alert"></p>
-          <button id="s5Next" class="btn wide" type="button">다 썼어 →</button>
+          <button id="s5Next" class="btn wide" type="button">유품을 남기고 다음 생으로</button>
+        </div>
+        <div class="card" id="esPathCard">
+          <h3>네가 지나온 길</h3>
+          <p id="rlDex" class="rl-dex"></p>
+          <ul id="esPath" class="path-list"></ul>
         </div>
       </div>
     </div>
@@ -206,53 +212,68 @@
   <!-- 엔딩 -->
   <section id="s6" class="screen" hidden>
     <div class="card">
+      <figure class="art art-end"><img src="scenes/ending.webp" loading="lazy" width="1200" height="678" alt="" decoding="async"></figure>
       <h2>🌅 내가 건너온 시대</h2>
       <p class="note" id="endSummary"></p>
       <ul id="endTitles" class="titles"></ul>
+      <button id="toWrite" class="btn wide" type="button">마지막 글 쓰러 가기</button>
       <div class="tl-wrap">
-        <button id="tlPrev" class="tl-btn" type="button" aria-label="앞으로">◀</button>
+        <button id="tlPrev" class="tl-btn" type="button" aria-label="앞 시대 보기">◀</button>
         <div id="timeline" class="timeline"></div>
-        <button id="tlNext" class="tl-btn" type="button" aria-label="뒤로">▶</button>
+        <button id="tlNext" class="tl-btn" type="button" aria-label="뒤 시대 보기">▶</button>
       </div>
-      <button id="endDex" class="btn ghost wide" type="button">💀 죽음 도감 보기</button>
+      <button id="endDex" class="btn ghost wide" type="button">💀 도감 보기</button>
       <div class="review-box">
-        <h3>🔁 다시 볼 것 — 헷갈렸던 곳</h3>
-        <p id="reviewNone" class="note" hidden>헷갈린 곳 없이 건넜어. 도감의 ??? 칸은 자유 탐험에서 채울 수 있어.</p>
+        <h3>다시 볼 것 — 헷갈렸던 곳</h3>
+        <p id="reviewNone" class="note" hidden>헷갈린 곳 없이 건넜어.</p>
         <div id="reviewList"></div>
       </div>
-      <label for="endText">엔딩 글 (선택, 150자 안팎)</label>
-      <p class="note">지금의 나로 돌아와서, 가장 기억에 남는 시대나 내 선택이 실제 역사와 달랐던 곳 하나를 골라 왜 그런지 써 봐.</p>
-      <textarea id="endText" rows="4" maxlength="300"></textarea>
-      <p class="count"><span id="endCount">0</span>자</p>
+    </div>
+    <div class="card">
+      <div id="endWrite">
+        <h2>마지막 글</h2>
+        <p id="essayNote" class="note">건넌 시대 하나를 골라 질문에 답해 줘.</p>
+        <div id="endEras" class="era-chips"></div>
+        <div id="essayBox" hidden>
+          <p id="esQ" class="es-q"></p>
+          <div id="esOpts" class="es-opts"></div>
+          <button id="esHintBtn" class="link-btn" type="button">💡 막막하면 힌트 보기</button>
+          <p id="esHint" class="hint" hidden></p>
+          <label for="endText">내 생각과 까닭 (2~3문장)</label>
+          <textarea id="endText" rows="4" maxlength="400"></textarea>
+          <p class="count"><span id="endCount">0</span>자</p>
+        </div>
+      </div>
       <p id="s6Err" class="err" role="alert"></p>
       <div class="row">
         <button id="submitBtn" class="btn" type="button">제출하고 복사하기</button>
         <button id="copyBtn" class="btn ghost" type="button" hidden>다시 복사</button>
+        <button id="keepGoing" class="btn ghost" type="button" hidden>돌아가서 이어 건너기</button>
       </div>
       <p id="outMsg" class="msg"></p>
       <p id="realCount" class="note"></p>
       <div class="padlet-box">
-        <a id="padletBtn" class="btn alt" target="_blank" rel="noopener" hidden>패들렛 열기</a>
+        <a id="padletBtn" class="btn ghost" target="_blank" rel="noopener" hidden>패들렛 열기</a>
         <span id="padletMsg" class="note"></span>
       </div>
       <button id="exploreBtn" class="btn wide" type="button" hidden>🧭 자유 탐험 — 안 가 본 길 가 보기</button>
-      <button id="redoBtn" class="btn ghost wide" type="button">🔄 처음부터 다시 하기</button>
+      <button id="redoBtn" class="link-btn" type="button">처음부터 다시 하기</button>
     </div>
   </section>
 
-  <!-- 자유 탐험 -->
+  <!-- 자유 탐험·건넌 사건 다시 보기 -->
   <section id="sExplore" class="screen" hidden>
     <div class="card">
-      <h2>🧭 자유 탐험</h2>
-      <p class="note">등불 걱정 없이 어떤 사건이든 다시 해 봐. 제출한 기록은 바뀌지 않고, 새로 본 죽음만 도감에 더해져.</p>
+      <h2 id="exploreTitle">🧭 자유 탐험</h2>
+      <p id="exploreNote" class="note"></p>
       <div id="exploreList" class="explore-list"></div>
-      <button id="exploreBack" class="btn ghost wide" type="button">돌아가기</button>
+      <button id="exploreBack" class="btn wide" type="button">돌아가기</button>
     </div>
   </section>
 </main>
 
-<!-- 모은 사료·죽음 도감 -->
-<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true">
+<!-- 모은 사료·도감·확인 -->
+<div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-box">
     <div class="sheet-head"><h2 id="sheetTitle"></h2><button id="sheetClose" class="tl-btn" type="button" aria-label="닫기">✕</button></div>
     <div id="sheetBody"></div>
@@ -261,8 +282,8 @@
 
 <script src="focus_guard.js"></script>
 <script src="glossary.js"></script>
-<script src="data.js?v=7"></script>
-<script src="logic.js?v=7"></script>
-<script src="app.js?v=10"></script>
+<script src="data.js?v=8"></script>
+<script src="logic.js?v=8"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

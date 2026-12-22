@@ -55,11 +55,12 @@ Object.entries(EVENTS).forEach(([eid, ev]) => {
 });
 Object.keys(NODES).forEach(id => { if (!seen.has(id)) err(2, `닿지 않는 노드 ${id}`); });
 
-// 3. 시대 진행표: 모든 사건이 한 번씩, 공통 2개 이상
+// 3. 시대 진행표: 모든 사건이 한 번씩, 공통 2개, 끝에 유품 1번, 글쓰기 질문 1개
 const inFlow = ERAS.flatMap(e => e.flow.filter(f => typeof f === 'string'));
 Object.keys(EVENTS).forEach(e => { if (inFlow.filter(x => x === e).length !== 1) err(3, `사건 ${e}가 진행표에 ${inFlow.filter(x => x === e).length}번`); });
 ERAS.forEach(e => {
-  if (e.flow.filter(f => f.essay).length !== 1) err(3, `시대 ${e.id}: 서술형 1개가 아님`);
+  if (e.flow.filter(f => f.relic).length !== 1 || !e.flow[e.flow.length - 1].relic) err(3, `시대 ${e.id}: 끝에 유품 1번이 아님`);
+  if (!e.relicQ || !e.essay || !e.essay.q || e.essay.opts.length < 2 || !e.essay.hint || !e.essay.pages) err(3, `시대 ${e.id}: 유품 안내나 글쓰기 질문이 빔`);
   if (e.flow.filter(f => typeof f === 'string' && EVENTS[f].tier === '공통').length !== 2) err(3, `시대 ${e.id}: 공통 사건 2개가 아님`);
 });
 
@@ -85,6 +86,18 @@ Object.entries(NODES).filter(([, n]) => n.trial).forEach(([id, n]) => {
   cards.filter(c => !n.ok.includes(c)).forEach(c => { if (!n.replies[c]) err(5, `${id}: ${c} 되묻기 문장 없음`); });
 });
 
+// 5-2. 🔑 길: 필요한 사료가 같은 사건 둘러보기에서 나오고, 사료 없이도 사는 길이 2개 이상이며, 죽는 길이 아니다
+Object.entries(NODES).filter(([, n]) => n.choices).forEach(([id, n]) => {
+  n.choices.filter(c => c.need).forEach(c => {
+    if (!CARDS[c.need]) err(5, `${id}/${c.id}: 없는 사료 ${c.need}`);
+    const pre = id.split('_')[0] + '_';
+    const cards = Object.entries(NODES).filter(([k, x]) => k.startsWith(pre) && x.look).flatMap(([, x]) => x.look.spots.map(s => s.card));
+    if (!cards.includes(c.need)) err(5, `${id}/${c.id}: 필요한 사료 ${c.need}가 이 사건에 없음`);
+    if (c.death) err(5, `${id}/${c.id}: 🔑 길이 죽는 길임`);
+  });
+  if (n.choices.filter(c => !c.need && !(c.death && DEATHS[c.death].kind === 'slip')).length < 2) err(5, `${id}: 사료 없이 고를 사는 길이 2개보다 적음`);
+});
+
 // 6. 학생 화면 금지 라벨
 const screen = ['data.js', 'app.js', 'logic.js', 'index.html'].filter(f => fs.existsSync(path.join(dir, f))).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
 const noComment = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -95,7 +108,7 @@ screen.forEach(([f, s]) => {
 // 7. 무작위 판정 금지, 원작 문자열 금지
 screen.forEach(([f, s]) => {
   if (noComment(s).includes('Math.random')) err(7, `${f}: Math.random`);
-  ['장연화', '막례', '윤귀인', '장씨궁중록', '기숙사'].forEach(w => { if (noComment(s).includes(w)) err(7, `${f}: «${w}»`); });
+  ['장연화', '막례', '윤귀인', '장씨궁중록', '기숙사', 'survive_world', '세계사살아남기', '해냄에듀'].forEach(w => { if (noComment(s).includes(w)) err(7, `${f}: «${w}»`); });
 });
 
 // 8. 갈림길: 사는 길 1개 이상, 글자 수 차이 작게, 어긋난 죽음이 있으면 귓속말
