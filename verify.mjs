@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n;globalThis.D={SOURCES,SPEAKERS,CARDS,DEATHS,EVENTS,NODES,ERAS,GLOSSARY};', ctx);
-const { SOURCES, SPEAKERS, CARDS, DEATHS, EVENTS, NODES, ERAS, GLOSSARY } = ctx.D;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n;globalThis.D={SOURCES,SPEAKERS,CARDS,DEATHS,EVENTS,NODES,ERAS,GLOSSARY,ASKS};', ctx);
+const { SOURCES, SPEAKERS, CARDS, DEATHS, EVENTS, NODES, ERAS, GLOSSARY, ASKS } = ctx.D;
 
 const errs = [];
 const err = (no, m) => errs.push(`[${no}] ${m}`);
@@ -21,6 +21,7 @@ const eachLine = fn => {
     (n.pass || []).forEach(l => fn(l, id));
     (n.choices || []).forEach(c => (c.then || []).forEach(l => fn(l, id)));
   });
+  Object.entries(ASKS).forEach(([id, x]) => x.list.forEach(a => { fn(a.q, id); a.pass.forEach(l => fn(l, id)); }));
 };
 
 // 1. next·ending 참조
@@ -93,6 +94,22 @@ Object.entries(NODES).filter(([, n]) => n.trial).forEach(([id, n]) => {
   n.ok.forEach(c => { if (!cards.includes(c)) err(5, `${id}: 맞는 카드 ${c}가 둘러보기에 없음`); });
   cards.filter(c => !n.ok.includes(c)).forEach(c => { if (!n.replies[c]) err(5, `${id}: ${c} 되묻기 문장 없음`); });
 });
+
+// 5-1. 바뀌는 상황: 모든 심판에 물음이 3개, 맞는 사료가 물음마다 다르고, 틀린 사료마다 되묻기가 있고, 되묻기·물음에 정답 사료 이름이 없다
+Object.entries(NODES).filter(([, n]) => n.trial).forEach(([id, n]) => {
+  const x = ASKS[id];
+  if (!x || x.list.length !== 2 || !x.none) { err(5, `${id}: 바뀌는 물음이 2개가 아니거나 못 찾았을 때 대꾸가 없음`); return; }
+  const cards = NODES[n.rewind].look.spots.map(s => s.card);
+  if (new Set(x.list.map(a => a.ok.join())).size !== 2 || x.list.some(a => n.ok.includes(a.ok[0]))) err(5, `${id}: 물음마다 맞는 사료가 다르지 않음`);
+  x.list.forEach((a, i) => {
+    if (a.ok.length !== 1 || !cards.includes(a.ok[0])) err(5, `${id}#${i + 1}: 맞는 사료가 둘러보기에 없음`);
+    cards.filter(c => !a.ok.includes(c)).forEach(c => { if (!a.replies[c]) err(5, `${id}#${i + 1}: ${c} 되묻기 없음`); });
+    Object.keys(a.replies).forEach(c => { if (!cards.includes(c) || a.ok.includes(c)) err(5, `${id}#${i + 1}: 쓸데없는 되묻기 ${c}`); });
+    const t = CARDS[a.ok[0]].title;
+    [a.q[1], ...Object.values(a.replies)].forEach(s => { if (s.includes(t)) err(5, `${id}#${i + 1}: 정답 사료 이름 «${t}»가 드러남`); });
+  });
+});
+Object.keys(ASKS).forEach(id => { if (!NODES[id] || !NODES[id].trial) err(5, `ASKS ${id}: 심판이 아님`); });
 
 // 5-2. 🔑 길: 필요한 사료가 같은 사건 둘러보기에서 나오고, 사료 없이도 사는 길이 2개 이상이며, 죽는 길이 아니다
 Object.entries(NODES).filter(([, n]) => n.choices).forEach(([id, n]) => {

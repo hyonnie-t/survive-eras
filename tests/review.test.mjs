@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,CARDS};', ctx);
-const { Logic, NODES, DEATHS, CARDS } = ctx.X;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,CARDS,ASKS};', ctx);
+const { Logic, NODES, DEATHS, CARDS, ASKS } = ctx.X;
 let n = 0;
 const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
@@ -46,6 +46,15 @@ t('모든 심판의 모든 틀린 사료가 복기에 사료 제목·까닭·쪽
       assert.strictEqual(r[0].why, tn.replies[wrong] || '그 사료로는 설명이 안 돼.');
     });
   });
+});
+
+t('바뀐 물음에서 틀린 사료는 그 물음의 까닭으로 복기에 남는다', () => {
+  trials.forEach(id => [1, 2].forEach(i => {
+    const n = Logic.askNode(NODES[id], id, ASKS, i), wrong = Object.keys(n.replies)[0];
+    const st = Logic.newState(); st.cards = [wrong];
+    Logic.trialCard(st, id, n, wrong);
+    assert.strictEqual(Logic.reviewList(st, DEATHS, CARDS, NODES, ASKS)[0].why, n.replies[wrong]);
+  }));
 });
 
 t('사건 처음부터 해도 심판 오답 기록은 남는다', () => {
