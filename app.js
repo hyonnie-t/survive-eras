@@ -209,7 +209,7 @@ function resume() {
 function enterEra() {
   const era = curEra(), locked = era.id > S.upto;
   const fresh = !st.stepIdx && !st.node;
-  if (fresh) st.mode = S.urlMode; // 다음 차시에 선생님이 길이를 바꾸면 새 시대부터 따른다
+  if (fresh) { st.mode = S.urlMode; Logic.fixFlow(st, era, EVENTS, st.mode); } // 다음 차시에 선생님이 길이를 바꾸면 새 시대부터 따른다
   S.mode = st.mode || S.urlMode;
   save();
   $("eraCard").style.setProperty("--era", era.color);
@@ -244,7 +244,7 @@ function askFinish() {
   });
 }
 function keepGoing() { st.atEnding = false; st.early = false; save(); enterEra(); }
-function curFlow() { return Logic.flowOf(curEra(), EVENTS, S.mode); }
+function curFlow() { return Logic.savedFlow(st, curEra(), EVENTS, S.mode); }
 /* 시대 진행표의 지금 칸으로 간다 */
 function runStep() {
   const flow = curFlow();
@@ -442,7 +442,7 @@ function renderFork(id, n, relicSaid) {
   const order = all.filter(c => !Logic.isLocked(G, c));
   order.forEach((c, i) => {
     const gone = dead.includes(c.id);
-    const b = panelButton(i + 1, (c.need ? "🔑 " : "") + c.t, c.need ? "📜 " + CARDS[c.need].title + " 사료로 열린 길" : "", () => pickChoice(id, n, c.id), gone ? "dead" : (c.need ? "key" : ""));
+    const b = panelButton(i + 1, c.t, "", () => pickChoice(id, n, c.id), gone ? "dead" : ""); // 🔑 길은 늘 사는 길이라, 고르기 전에는 표시하지 않는다(2026-12-23 효니 «너무 힌트가 되지 않아?»)
     b.disabled = gone;
     body.appendChild(b);
   });
@@ -478,7 +478,9 @@ function pickChoice(id, n, cid) {
   if (r.type === "memory") { showMemoryScreen(r.death); return; }
   clearPanel();
   show("sPlay");
-  playLines(r.then, () => goNode(r.next));
+  const ch = n.choices.find(c => c.id === cid);
+  const opened = ch.need ? [[null, "🔑 «" + CARDS[ch.need].title + "» 사료를 모은 덕분에 열린 길이었다.", _c]] : [];
+  playLines(opened.concat(r.then), () => goNode(r.next));
 }
 
 /* ── 어긋난 죽음 ── */
@@ -630,7 +632,8 @@ function renderRelic() {
   S.relicPick = mine.includes(kept.card) ? kept.card : "";
   $("rlEra").textContent = era.name + "을 건넜어".replace("을", hasBatchim(era.name) ? "을" : "를");
   $("rlGuide").textContent = last ? "교실로 가져갈 사료 하나를 골라 줘." : "다음 생으로 하나만 가져갈 수 있어. 다음 시대에서 어긋난 길 하나를 지우거나, 등불이 다 꺼졌을 때 하나를 켜 줘.";
-  $("rlLabel").textContent = era.relicQ + " 한 문장을 남겨 줘";
+  $("rlLabel").textContent = era.relicQ;
+  $("rlNote").textContent = last ? "교실의 너에게 남기는 쪽지야. 마지막 화면에 다시 나와." : "다음 생의 너에게 남기는 쪽지야. 쓴 문장은 다음 시대 첫 화면에 다시 나와.";
   const box = $("rlCards"); box.innerHTML = "";
   mine.forEach((c, i) => {
     const b = panelButton(i + 1, CARDS[c].title, CARDS[c].text, () => pickRelic(c), "show relic-card");
@@ -647,7 +650,7 @@ function renderRelic() {
   const seen = ds.filter(d => st.dex.includes(d)).length;
   const forks = st.path.filter(p => EVENTS[p.event].era === era.id);
   const other = forks.reduce((a, p) => a + NODES[p.node].choices.length - 1, 0);
-  $("rlDex").textContent = "이 시대의 도감 " + seen + " / " + ds.length + " · 안 가 본 길 " + other + "개";
+  $("rlDex").textContent = "💀 도감(네가 겪은 죽음) " + seen + " / " + ds.length + " · 안 가 본 길 " + other + "개";
   const ul = $("esPath"); ul.innerHTML = "";
   forks.forEach(p => ul.appendChild(el("li", p.memory ? "mem" : "", (p.key ? "🔑 " : "") + p.t)));
   $("esPathCard").hidden = !forks.length;
@@ -661,11 +664,17 @@ function pickRelic(c) {
 }
 function keepRelic() { Logic.leaveRelic(st, curEra().id, S.relicPick, $("rlText").value.trim()); save(); } // 쓰는 대로 저장(새로고침해도 남는다)
 function relicInput() { $("rlCount").textContent = countChars($("rlText").value); keepRelic(); }
+/* 띄어쓰기·문장 부호를 빼고 견준다: 질문을 그대로(또는 거의 다) 옮겨 쓴 것 */
+function sameText(a, b) {
+  const f = x => String(x).replace(/[^가-힣a-zA-Z0-9]/g, ""), x = f(a), y = f(b);
+  return !!x && (y.includes(x) || (x.includes(y) && x.length - y.length < CONFIG.RELIC_MIN));
+}
 function leaveRelicScreen() {
   const txt = $("rlText").value.trim();
   if (!skip()) {
     if (!S.relicPick) { $("s5Err").textContent = "가져갈 사료를 하나 골라 줘."; return; }
     if (countChars(txt) < CONFIG.RELIC_MIN) { $("s5Err").textContent = CONFIG.RELIC_MIN + "자 넘게 한 문장을 남겨 줘."; return; }
+    if (sameText(txt, curEra().relicQ)) { $("s5Err").textContent = "질문을 그대로 옮겼어. 네가 겪은 일로 답을 써 줘."; return; }
   }
   if (!S.relicPick) S.relicPick = eraCards(curEra().id)[0] || "";
   keepRelic();
@@ -842,7 +851,7 @@ function renderExplore(from) {
   if (typeof from === "string") S.exploreFrom = from;
   const waiting = S.exploreFrom === "era"; // 다음 시대를 기다리는 동안에는 이미 건넌 사건만
   $("exploreTitle").textContent = waiting ? "🧭 건넌 사건 다시 보기" : "🧭 자유 탐험";
-  $("exploreNote").textContent = waiting ? "안 가 본 길을 골라 봐. 등불은 꺼지지 않고, 새로 본 것은 도감에 더해져." : "등불 걱정 없이 어떤 사건이든 다시 해 봐. 제출한 기록은 그대로 있고, 새로 본 것만 도감에 더해져.";
+  $("exploreNote").textContent = waiting ? "기다리는 동안 안 골라 본 길을 골라 봐. 안 해도 괜찮아. 등불은 꺼지지 않고, 새로 겪은 죽음은 도감에 모여." : "등불 걱정 없이 어떤 사건이든 다시 해 봐. 제출한 기록은 그대로 있고, 새로 본 것만 도감에 더해져.";
   const box = $("exploreList"); box.innerHTML = "";
   ERAS.forEach(era => {
     const evs = era.flow.filter(f => typeof f === "string" && (!waiting || st.doneEvents.includes(f)));
@@ -851,7 +860,7 @@ function renderExplore(from) {
     evs.forEach(eid => {
       const ev = EVENTS[eid], ds = Object.keys(DEATHS).filter(d => DEATHS[d].event === eid);
       const b = el("button", "btn ghost", ev.title); b.type = "button";
-      b.appendChild(el("span", "ex-sub", ev.year + " · 도감 " + ds.filter(d => st.dex.includes(d)).length + "/" + ds.length));
+      b.appendChild(el("span", "ex-sub", ev.year + " · 💀 겪은 죽음 " + ds.filter(d => st.dex.includes(d)).length + "/" + ds.length));
       b.addEventListener("click", () => startExploreRun(eid));
       box.appendChild(b);
     });
@@ -929,7 +938,7 @@ function openCards() {
 function openDex() {
   const all = Object.keys(DEATHS);
   openSheet("💀 도감 " + st.dex.length + " / " + all.length, b => {
-    b.appendChild(el("p", "note", "지나간 사건의 칸에는 단서가 보여. 제출하면 자유 탐험에서 빈칸을 채울 수 있어."));
+    b.appendChild(el("p", "note", "도감은 네가 겪은 죽음을 모은 곳이야. 지나간 사건의 칸에는 단서가 보여. 제출하면 자유 탐험에서 빈칸을 채울 수 있어."));
     ERAS.forEach(era => {
       b.appendChild(el("h3", "dex-era", era.name));
       all.filter(k => DEATHS[k].era === era.id).forEach(k => {
@@ -963,7 +972,7 @@ function onStageTap(e) {
 function init() {
   const q = new URLSearchParams(location.search);
   S.preview = q.get("preview") === "1";
-  S.urlMode = S.mode = q.get("mode") === "3" ? 3 : 2;
+  S.urlMode = S.mode = ["1", "3"].includes(q.get("mode")) ? Number(q.get("mode")) : 2;
   S.write = q.get("write") !== "0";
   S.upto = Math.min(4, Math.max(1, Number(q.get("upto")) || 4));
   let sid = (q.get("sid") || "").trim(), name = (q.get("name") || "").trim();

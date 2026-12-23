@@ -66,7 +66,7 @@
       <input id="charName" maxlength="8" autocomplete="off">
       <dl class="rule-box">
         <div><dt>🏮 등불</dt><dd>시대마다 3개. 시대와 어긋난 길을 고르면 하나 꺼지고 그 갈림길로 돌아와.</dd></div>
-        <div><dt>📜 사료</dt><dd>둘러보면 모여. 근거로 내밀거나, 🔑 새 길을 열 수 있어.</dd></div>
+        <div><dt>📜 사료</dt><dd>둘러보면 모여. 물음에 근거로 내야 하고, 사료가 있어야 나오는 길도 있어.</dd></div>
         <div><dt>🎁 유품</dt><dd>시대가 끝날 때 사료 하나를 남기면 다음 생에서 너를 도와줘.</dd></div>
         <div><dt>🛟 구출</dt><dd>등불이 다 꺼지면 옆 친구를 불러.</dd></div>
       </dl>
@@ -195,6 +195,7 @@
       <div class="col-write">
         <div class="card">
           <label for="rlText" id="rlLabel"></label>
+          <p id="rlNote" class="note"></p>
           <textarea id="rlText" rows="3" maxlength="120"></textarea>
           <p class="count"><span id="rlCount">0</span>자</p>
           <p id="s5Err" class="err" role="alert"></p>
@@ -282,8 +283,8 @@
 
 <script src="focus_guard.js"></script>
 <script src="glossary.js"></script>
-<script src="data.js?v=8"></script>
-<script src="logic.js?v=8"></script>
-<script src="app.js?v=11"></script>
+<script src="data.js?v=9"></script>
+<script src="logic.js?v=9"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
