@@ -100,7 +100,7 @@ Object.entries(NODES).filter(([, n]) => n.trial).forEach(([id, n]) => {
   const x = ASKS[id];
   if (!x || x.list.length !== 2 || !x.none) { err(5, `${id}: 바뀌는 물음이 2개가 아니거나 못 찾았을 때 대꾸가 없음`); return; }
   const cards = NODES[n.rewind].look.spots.map(s => s.card);
-  if (new Set(x.list.map(a => a.ok.join())).size !== 2 || x.list.every(a => n.ok.includes(a.ok[0]))) err(5, `${id}: 물음마다 맞는 사료가 다르지 않음`);
+  if (new Set(x.list.map(a => a.ok.join())).size !== 2 || x.list.some(a => n.ok.includes(a.ok[0]))) err(5, `${id}: 물음마다 맞는 사료가 다르지 않음`);
   x.list.forEach((a, i) => {
     if (a.ok.length !== 1 || !cards.includes(a.ok[0])) err(5, `${id}#${i + 1}: 맞는 사료가 둘러보기에 없음`);
     cards.filter(c => !a.ok.includes(c)).forEach(c => { if (!a.replies[c]) err(5, `${id}#${i + 1}: ${c} 되묻기 없음`); });

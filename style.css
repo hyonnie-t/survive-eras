@@ -152,7 +152,7 @@ textarea{line-height:1.6;resize:vertical}
 .spot-in{padding:var(--space-3);color:var(--ink);animation:rise .24s ease-out}
 .spot-line{margin-bottom:var(--space-2)}
 .panel .spot-in .term{color:var(--lamp-text)!important}
-.choice:disabled .ch-t{color:var(--muted);font-weight:400}
+.spot .choice:disabled .ch-t{color:var(--muted);font-weight:400}
 .choice.key{border:2px solid var(--lamp)}
 .choice.locked-way{background:transparent;border:1px dashed var(--night-muted);color:var(--night-ink)}
 .choice.locked-way .k{background:transparent}

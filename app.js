@@ -467,7 +467,7 @@ function visitSpot(id, n, spot) {
   if (!Logic.visit(G, id, n, spot.id)) return;
   save();
   S.openSpot = spot.id;
-  if (window.innerWidth < 900) foldLog(); // 한 줄 화면(폰·태블릿 세로)에서는 앞 대사를 접어 고르는 칸을 한눈에
+  if (!matchMedia("(min-width:900px) and (orientation:landscape)").matches) foldLog(); // 한 줄 화면(폰·태블릿 세로)에서는 앞 대사를 접어 고르는 칸을 한눈에
   renderLook(id, n, spot.id);
 }
 function toggleSpot(id, n, spotId) { S.openSpot = S.openSpot === spotId ? "" : spotId; renderLook(id, n, spotId); }
@@ -591,7 +591,7 @@ function trialPick(id, n, cid) {
   const r = Logic.trialCard(G, id, n, cid);
   if (r.type === "blocked") return;
   save();
-  if (r.type === "ask") { clearPanel(); renderTop(); playLines([[null, r.reply, _c], [null, "등불이 하나 꺼졌다.", _c]], () => goNode(id)); return; }
+  if (r.type === "ask") { clearPanel(); renderTop(); playLines([[null, r.reply, _c], [null, "등불이 하나 꺼졌다.", _c]], () => goNode(id, true)); return; }
   clearPanel();
   if (!quietEvent()) Sound.play("pass");
   playLines(n.pass, () => goNode(r.next));
