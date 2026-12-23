@@ -528,7 +528,8 @@ function renderTrial(id, n) {
     b.disabled = wrong.includes(c);
     body.appendChild(b);
   });
-  if (!mine.some(c => n.ok.includes(c))) body.appendChild(panelButton(mine.length + 1, n.fallback.t, "", () => trialNone(n), "none"));
+  /* 덜 둘러본 곳이 있으면 늘 보인다. 맞는 사료가 없을 때만 보이면 단추가 답을 알려 준다(2026-12-23) */
+  if ((G.visited[n.rewind] || []).length < NODES[n.rewind].look.spots.length) body.appendChild(panelButton(mine.length + 1, n.fallback.t, "다시 둘러보러 가기", () => trialNone(n), "none"));
   /* 미리보기에서 둘러보기를 건너뛰면 낼 사료가 없어 맴돈다. 여기서도 넘어갈 수 있게 한다 */
   $("panelNext").hidden = !skip(); $("panelNext").textContent = "다음으로 →"; $("panelNext").onclick = () => goNode(n.next);
   $("panelReply").hidden = true;
