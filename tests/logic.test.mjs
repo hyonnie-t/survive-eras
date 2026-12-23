@@ -137,7 +137,7 @@ t('귓속말: 이 갈림길에서 죽은 뒤, 죽는 길이 남았을 때만', (
   assert.strictEqual(Logic.showWhisper(st, '1a_fork', n, DEATHS), false);
   Logic.choose(st, '1a_fork', n, 'iron', DEATHS, '1A');
   assert.strictEqual(Logic.showWhisper(st, '1a_fork', n, DEATHS), true);
-  Logic.choose(st, '1a_fork', n, 'king', DEATHS, '1A');
+  Logic.choose(st, '1a_fork', n, 'king', DEATHS, '1A'); Logic.choose(st, '1a_fork', n, 'dolmen', DEATHS, '1A');
   assert.strictEqual(Logic.showWhisper(st, '1a_fork', n, DEATHS), false);
 });
 t('[검토 재현] 근거 없음을 몇 번 눌러도 둘러보기가 막히지 않는다', () => {
@@ -164,10 +164,17 @@ t('자유 탐험: 등불이 줄지 않고 지나온 길도 안 바뀐다', () =>
   Logic.choose(st, '1a_fork', NODES['1a_fork'], 'farm', DEATHS, '1A');
   assert.strictEqual(st.lamps, 3); assert.strictEqual(st.path.length, 0);
 });
-t('모드: 공통은 시대당 사건 2개, 유연은 3개', () => {
+t('모드: 1은 시대당 사건 2개, 2는 3개, 3은 4개', () => {
   ERAS.forEach(e => {
-    assert.strictEqual(Logic.flowOf(e, EVENTS, 2).filter(f => typeof f === 'string').length, 2, e.name);
-    assert.strictEqual(Logic.flowOf(e, EVENTS, 3).filter(f => typeof f === 'string').length, 3, e.name);
+    [1, 2, 3].forEach(m => assert.strictEqual(Logic.flowOf(e, EVENTS, m).filter(f => typeof f === 'string').length, m + 1, e.name));
   });
+});
+t('하던 시대의 사건 순서: 옛 저장본은 옛 순서, 새로 시작한 시대는 저장한 순서 그대로', () => {
+  const ids = f => f.map(x => x.relic ? 'R' : x).join();
+  const old = fresh(); old.stepIdx = 1; delete old.flow;
+  assert.strictEqual(ids(Logic.savedFlow(old, ERAS[0], EVENTS, 2)), '1A,1B,R');
+  assert.strictEqual(ids(Logic.savedFlow(old, ERAS[0], EVENTS, 3)), '1A,1B,1C,R');
+  const st = fresh(); Logic.fixFlow(st, ERAS[1], EVENTS, 2);
+  assert.strictEqual(ids(Logic.savedFlow(reload(st), ERAS[1], EVENTS, 3)), '2A,2D,2B,R');
 });
 console.log('통과 ' + n + '건');

@@ -60,22 +60,22 @@ t('귓속말: 등불이 하나 남으면 어긋난 길이 있는 모든 갈림�
     st.lamps = 1; assert.strictEqual(Logic.showWhisper(st, id, f, DEATHS), true, id);
   });
 });
-t('담담한 화면: 실제 피해를 다룬 네 사건의 어긋난 길에만', () => {
-  Object.entries(DEATHS).forEach(([k, d]) => assert.strictEqual(d.tone === 'calm', d.kind === 'slip' && ['3B', '4A', '4B', '4C'].includes(d.event), k));
+t('담담한 화면: 실제 피해를 다룬 다섯 사건의 어긋난 길에만', () => {
+  Object.entries(DEATHS).forEach(([k, d]) => assert.strictEqual(d.tone === 'calm', d.kind === 'slip' && ['3B', '4A', '4B', '4C', '4D'].includes(d.event), k));
 });
 t('담담한 사건에서는 어떤 효과음도 나지 않는다(화면 코드의 모든 재생이 검사를 거친다)', () => {
   const plays = fs.readFileSync(path.join(dir, 'app.js'), 'utf8').split('\n').filter(l => l.includes('Sound.play('));
   assert.ok(plays.length >= 6);
   plays.forEach(l => assert.ok(/if \(!(quietEvent\(\)|calm)\) Sound\.play\(/.test(l), l.trim()));
 });
-t('시대 끝은 늘 유품이다(두 모드)', () => ERAS.forEach(e => [2, 3].forEach(m => { const f = Logic.flowOf(e, EVENTS, m); assert.ok(f[f.length - 1].relic); })));
-t('무작위 학생 400명: 두 모드 모두 끝까지 건너고, 시대마다 유품으로 남길 사료가 있다', () => {
+t('시대 끝은 늘 유품이다(세 모드)', () => ERAS.forEach(e => [1, 2, 3].forEach(m => { const f = Logic.flowOf(e, EVENTS, m); assert.ok(f[f.length - 1].relic); })));
+t('무작위 학생 400명: 세 모드 모두 끝까지 건너고, 시대마다 유품으로 남길 사료가 있다', () => {
   let r = 7; const rnd = k => { r = (r * 48271) % 2147483647; return Math.floor(r / 1000) % k; };
   for (let s = 0; s < 400; s++) {
     let st = fresh();
     ERAS.forEach(e => {
       st.lamps = 3;
-      Logic.flowOf(e, EVENTS, 2 + s % 2).filter(x => typeof x === 'string').forEach(eid => {
+      Logic.flowOf(e, EVENTS, 1 + s % 3).filter(x => typeof x === 'string').forEach(eid => {
         st.node = EVENTS[eid].start; let guard = 0;
         while (st.node !== 'END') {
           assert.ok(++guard < 90, eid + ' 끝나지 않음');

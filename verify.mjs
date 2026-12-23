@@ -62,6 +62,8 @@ ERAS.forEach(e => {
   if (e.flow.filter(f => f.relic).length !== 1 || !e.flow[e.flow.length - 1].relic) err(3, `시대 ${e.id}: 끝에 유품 1번이 아님`);
   if (!e.relicQ || !e.essay || !e.essay.q || e.essay.opts.length < 2 || !e.essay.hint || !e.essay.pages) err(3, `시대 ${e.id}: 유품 안내나 글쓰기 질문이 빔`);
   if (e.flow.filter(f => typeof f === 'string' && EVENTS[f].tier === '공통').length !== 2) err(3, `시대 ${e.id}: 공통 사건 2개가 아님`);
+  ['기본', '유연'].forEach(t => { if (e.flow.filter(f => typeof f === 'string' && EVENTS[f].tier === t).length !== 1) err(3, `시대 ${e.id}: ${t} 사건 1개가 아님`); });
+  e.flow.filter(f => typeof f === 'string' && !fs.existsSync(path.join(dir, 'scenes', f + '.webp'))).forEach(f => err(3, `사건 ${f}: 배경 그림 없음`));
 });
 
 // 4. 사실 줄 출처: 모든 줄은 src 또는 creative, src는 SOURCES에 있어야
@@ -74,6 +76,12 @@ eachLine((l, id) => {
 [...Object.values(CARDS), ...Object.values(DEATHS), ...Object.values(EVENTS).map(e => e.real)].forEach(x => {
   if (!x.src || !SOURCES[x.src]) err(4, `출처 없음: ${x.title || x.lines && x.lines[0]}`);
   if (!x.p) err(4, `쪽수 없음: ${x.title || x.lines && x.lines[0]}`);
+});
+
+// 4-2. 사건마다 «근거 내기»가 하나씩 있다(찍어서 지나가지 못하게, 2026-12-23)
+Object.entries(EVENTS).forEach(([eid, ev]) => {
+  const pre = ev.start.split('_')[0] + '_';
+  if (Object.entries(NODES).filter(([k, n]) => k.startsWith(pre) && n.trial).length !== 1) err(4, `사건 ${eid}: 근거 내기가 1개가 아님`);
 });
 
 // 5. 심판: 근거 카드가 그 사건 둘러보기에서 나오고, 기본 선택지가 있어 막히지 않음

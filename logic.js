@@ -21,7 +21,7 @@ const Logic = (() => {
 
   function newState() {
     return {
-      charName: "", eraIdx: 0, stepIdx: 0, node: null, lamps: LAMPS,
+      charName: "", eraIdx: 0, stepIdx: 0, flow: null, node: null, lamps: LAMPS,
       flags: {}, cards: [], visited: {}, extraLook: {}, dead: {}, eventDeaths: {},
       path: [], deathLog: [], dex: [], rescues: [],
       pendingDeath: null, pendingReal: null, atEnding: false, submitted: false, explore: false,
@@ -30,9 +30,19 @@ const Logic = (() => {
     };
   }
 
-  /* 모드에 따른 시대 진행표: 유연 사건은 mode 3에서만 */
+  /* 모드에 따른 시대 진행표: 공통 = 1부터, 기본 = 2부터, 유연 = 3에서만 */
+  const TIER = { "공통": 1, "기본": 2, "유연": 3 };
   function flowOf(era, events, mode) {
-    return era.flow.filter(f => f.relic || mode >= 3 || events[f].tier === "공통");
+    return era.flow.filter(f => f.relic || mode >= TIER[events[f].tier]);
+  }
+  /* 시대를 시작할 때 사건 순서를 저장해 둔다. stepIdx는 «몇 번째 칸»이라, 사건을 더해 다시 배포해도 하던 시대의 자리가 밀리지 않는다 */
+  function fixFlow(st, era, events, mode) {
+    st.flow = { era: era.id, ids: flowOf(era, events, mode).filter(f => typeof f === "string") };
+  }
+  /* 저장된 순서대로. flow가 없는 저장본은 2026-12-23 전에 시작한 시대라 그때 순서(기본 사건 없음)를 쓴다 */
+  function savedFlow(st, era, events, mode) {
+    if (st.flow && st.flow.era === era.id && st.flow.ids.every(id => events[id])) return st.flow.ids.concat({ relic: true });
+    return flowOf(era, events, mode).filter(f => f.relic || events[f].tier !== "기본");
   }
 
   /* 🔑 길: 그 사료를 모았을 때만 고를 수 있다 */
@@ -222,5 +232,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, flowOf, isLocked, leaveRelic, relicFor, relicPath, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
+  return { LAMPS, hash, shuffled, newState, flowOf, fixFlow, savedFlow, isLocked, leaveRelic, relicFor, relicPath, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
 })();
