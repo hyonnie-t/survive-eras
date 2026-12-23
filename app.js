@@ -467,6 +467,7 @@ function visitSpot(id, n, spot) {
   if (!Logic.visit(G, id, n, spot.id)) return;
   save();
   S.openSpot = spot.id;
+  if (window.innerWidth < 900) foldLog(); // 한 줄 화면(폰·태블릿 세로)에서는 앞 대사를 접어 고르는 칸을 한눈에
   renderLook(id, n, spot.id);
 }
 function toggleSpot(id, n, spotId) { S.openSpot = S.openSpot === spotId ? "" : spotId; renderLook(id, n, spotId); }
