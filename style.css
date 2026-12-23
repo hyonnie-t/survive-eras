@@ -121,6 +121,11 @@ textarea{line-height:1.6;resize:vertical}
 .line.got{background:var(--lamp-wash);border-radius:var(--r1);padding:var(--space-2) var(--space-3)}
 .got-t{display:block;font-weight:700;color:var(--lamp-text)}
 .got-p{display:block;font-size:16px;font-weight:600;color:var(--muted)}
+.past{border-bottom:1px solid var(--line);padding-bottom:var(--space-2)}
+.past summary{font-size:16px;font-weight:600;color:var(--moss);cursor:pointer;min-height:44px;display:flex;align-items:center}
+.past summary::before{content:"▸";margin-right:var(--space-2)}
+.past[open] summary::before{content:"▾"}
+.past .line{margin-bottom:var(--space-2)}
 .next-btn{display:block;margin:var(--space-2) 0 0 auto;background:none;border:0;color:var(--moss);font-weight:700;cursor:pointer;padding:var(--space-2);min-height:44px}
 
 /* 고르는 칸 */
@@ -140,6 +145,14 @@ textarea{line-height:1.6;resize:vertical}
 .choice.dead .ch-t{text-decoration:line-through;color:var(--muted);font-weight:400}
 .choice.dead .k{background:var(--muted)}
 .choice.seen{background:var(--lamp-wash)}
+/* 둘러보기: 들른 곳이 제자리에서 펼쳐진다 */
+.spot{scroll-margin:72px 0 var(--space-3)}
+.spot.open{background:var(--page);border:1px solid var(--lamp-deep);border-radius:var(--r2);overflow:hidden}
+.spot.open .choice{border:0;border-radius:0;background:var(--lamp-wash)}
+.spot-in{padding:var(--space-3);color:var(--ink);animation:rise .24s ease-out}
+.spot-line{margin-bottom:var(--space-2)}
+.spot-in .term{color:inherit!important}
+.choice:disabled .ch-t{color:var(--muted);font-weight:400}
 .choice.key{border:2px solid var(--lamp)}
 .choice.locked-way{background:transparent;border:1px dashed var(--night-muted);color:var(--night-ink)}
 .choice.locked-way .k{background:transparent}
@@ -246,5 +259,5 @@ textarea{line-height:1.6;resize:vertical}
 @media (prefers-reduced-motion:reduce){
   .choice,.real-line,.review,.btn,.scene-who{transition:none}
   .choice,.real-line,.review{opacity:1;transform:none}
-  .death,.scene-who.in,.tb-lamps.relit{animation:none}
+  .death,.scene-who.in,.tb-lamps.relit,.spot-in{animation:none}
 }

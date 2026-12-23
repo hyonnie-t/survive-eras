@@ -1,6 +1,6 @@
 /* 시대를 건너 살아남기 — 화면(app.js). 판정은 logic.js, 콘텐츠는 data.js.
  * 주소 옵션: ?sid=30512&name=이름 / ?preview=1(저장 안 함)
- *   길이 조절: ?mode=2|3(시대마다 사건 2개=공통|3개=유연, 기본 2. 시대를 새로 시작할 때마다 지금 주소의 값을 따른다)
+ *   길이 조절: ?mode=1|2|3(시대마다 사건 2개 | 3개(셋째는 학생마다 다름) | 4개, 기본 2. 시대를 새로 시작할 때마다 지금 주소의 값을 따른다)
  *            ?upto=1~4(이번 시간에 열어 둘 마지막 시대, 기본 4) / ?write=0(마지막 글을 안 써도 제출) */
 const CONFIG = {
   SHEET_WEBAPP_URL: "https://script.google.com/macros/s/AKfycbyXSjCfWY_HiZFqW_OBR-FQDoIfF1z_STqyKWUI31MacHeY3u7hbirFSFDvW-5yuUHaJQ/exec",
@@ -11,7 +11,7 @@ const CONFIG = {
   TYPE_MS: 24
 };
 
-const S = { sid: "", name: "", grade: 0, ban: 0, preview: false, mode: 2, urlMode: 2, upto: 4, write: true, exploreFrom: "start", relicPick: "", padletUrl: "", sending: false, outText: "", queue: [], playing: false, typing: null, onDone: null };
+const S = { sid: "", name: "", grade: 0, ban: 0, preview: false, mode: 2, urlMode: 2, upto: 4, write: true, exploreFrom: "start", relicPick: "", run: 0, exploreN: {}, openSpot: "", padletUrl: "", sending: false, outText: "", queue: [], playing: false, typing: null, onDone: null };
 let st = Logic.newState();   // 저장되는 진행
 let G = st;                  // 지금 움직이는 상태(자유 탐험이면 임시 상태)
 let exploreEvent = null;
@@ -79,6 +79,18 @@ function load() {
     return true;
   } catch (e) { return false; }
 }
+
+/* 몇 번째 판인지: «처음부터 다시 하기»를 누르면 1 늘어 새 상황이 나온다. 진행을 지워도 남게 따로 저장한다 */
+function runKey() { return storeKey() + ":run"; }
+function loadRun() {
+  if (S.preview) return Math.floor(submitRand() * 1000000); // 선생님 미리보기는 열 때마다 다른 상황
+  try { return Number(localStorage.getItem(runKey())) || 0; } catch (e) { return 0; }
+}
+function nextRun() {
+  S.run += 1;
+  if (!S.preview) try { localStorage.setItem(runKey(), String(S.run)); } catch (e) { /* 막히면 이번 화면에서만 */ }
+}
+function seed() { return S.sid + "#" + S.run; }
 
 /* ── 화면 전환 ── */
 const SCREENS = ["s0", "s1", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "s6", "sExplore"]; // s5 = 유품
@@ -185,6 +197,7 @@ function startApp() {
   FocusGuard.start({ key: CONFIG.GAME_NAME + ":" + sid }); // 작성 중 화면 이탈·붙여넣기 기록
   loadPadletUrl(p.grade, p.ban).then(u => { S.padletUrl = u; renderPadlet(); });
   try { localStorage.removeItem("survive_eras_v2:" + CONFIG.GAME_NAME + ":" + sid); } catch (e) { /* 옛 판(2026-11) 저장은 순서가 달라 이어 쓸 수 없다 */ }
+  S.run = loadRun();
   if (load()) { S.mode = st.mode || S.mode; resume(); return; }
   show("s1");
 }
@@ -209,7 +222,7 @@ function resume() {
 function enterEra() {
   const era = curEra(), locked = era.id > S.upto;
   const fresh = !st.stepIdx && !st.node;
-  if (fresh) { st.mode = S.urlMode; Logic.fixFlow(st, era, EVENTS, st.mode); } // 다음 차시에 선생님이 길이를 바꾸면 새 시대부터 따른다
+  if (fresh) { st.mode = S.urlMode; Logic.fixFlow(st, era, EVENTS, st.mode, seed()); } // 다음 차시에 선생님이 길이를 바꾸면 새 시대부터 따른다
   S.mode = st.mode || S.urlMode;
   save();
   $("eraCard").style.setProperty("--era", era.color);
@@ -284,7 +297,23 @@ function clearPanel() {
   $("panelBody").innerHTML = ""; $("panelQ").textContent = ""; $("panelNote").textContent = "";
   $("panelReply").hidden = true; $("panelNext").hidden = true; $("panelWords").hidden = true;
 }
-function goNode(id) {
+/* 지금 노드. 근거 내기는 이 학생이 받은 물음을 끼워서 준다 */
+function nodeOf(id) { const n = NODES[id]; return n.trial ? Logic.askNode(n, id, ASKS, Logic.pickAsk(G, id, ASKS, seed())) : n; }
+/* 지나온 이야기를 한 줄로 접는다: 읽을거리가 아래로만 쌓이지 않게(2026-12-23 효니 «밑으로 읽을 거리만 길어지는데») */
+function foldLog() {
+  const log = $("log"), rows = Array.from(log.children).filter(x => !x.classList.contains("past"));
+  if (!rows.length) return;
+  let past = log.querySelector(".past");
+  if (!past) {
+    past = el("details", "past");
+    past.appendChild(el("summary", "", "앞 이야기 다시 보기"));
+    past.addEventListener("click", e => e.stopPropagation()); // 펼칠 때 이야기가 넘어가지 않게
+    log.prepend(past);
+  }
+  rows.forEach(r => past.appendChild(r));
+  past.open = false;
+}
+function goNode(id, keepLog) {
   if (!G.explore && G.lamps <= 0) {
     const rl = Logic.relicLamp(G, curEra().id);
     if (!rl) { showRescue(id); return; }
@@ -293,10 +322,11 @@ function goNode(id) {
     return;
   }
   if (id === "END") { showReal(); return; }
+  const n = nodeOf(id);
   G.node = id; save();
-  clearPanel();
-  const n = NODES[id];
+  clearPanel(); S.openSpot = "";
   const lines = (n.lines || []).filter(l => !l[3] || l[3](G));
+  if (lines.length && !keepLog) foldLog();
   show("sPlay");
   playLines(lines, () => afterLines(id, n));
 }
@@ -397,37 +427,57 @@ function revealPanel() {
   renderTop();
 }
 
-/* ── 둘러보기 ── */
-function renderLook(id, n) {
+/* ── 둘러보기: 들른 곳이 제자리에서 펼쳐진다. 한 번에 한 곳만 펼치고 나머지는 한 줄로 접어, 화면이 아래로 길어지지 않는다(2026-12-23) ── */
+function renderLook(id, n, stay) {
   const limit = Logic.lookLimit(G, id, n), v = G.visited[id] || [];
   const left = limit - v.length;
   $("panelQ").textContent = "어디를 들러 볼까?";
-  $("panelNote").textContent = left > 0 ? left + "곳 더 들를 수 있어." : "다 둘러봤어.";
+  $("panelNote").textContent = left > 0 ? left + "곳 더 들를 수 있어." : "다 둘러봤어. 들른 곳을 누르면 다시 읽을 수 있어.";
   const body = $("panelBody"); body.innerHTML = "";
+  let opened = null;
   Logic.shuffled(n.look.spots, S.sid + id).forEach((s, i) => {
-    const seen = v.includes(s.id);
-    const b = panelButton(i + 1, s.name, seen ? "📜 " + CARDS[s.card].title : "", () => visitSpot(id, n, s), seen ? "seen" : "");
-    b.disabled = seen || left <= 0;
-    body.appendChild(b);
+    const seen = v.includes(s.id), open = seen && S.openSpot === s.id, c = CARDS[s.card];
+    const box = el("div", "spot" + (open ? " open" : ""));
+    const sub = open ? "" : seen ? "📜 " + c.title + " · 눌러서 다시 읽기" : left <= 0 ? "이번에는 들르지 못했어" : "";
+    const b = panelButton(i + 1, s.name, sub, () => { if (seen) toggleSpot(id, n, s.id); else visitSpot(id, n, s); }, seen ? "seen" : "");
+    b.disabled = !seen && left <= 0;
+    b.dataset.spot = s.id;
+    if (seen) b.setAttribute("aria-expanded", open ? "true" : "false");
+    box.appendChild(b);
+    if (open) {
+      const d = el("div", "spot-in");
+      d.appendChild(el("p", "spot-line", s.line));
+      const got = el("div", "line got"); fillCard(got, c); d.appendChild(got);
+      box.appendChild(d); opened = box;
+    }
+    body.appendChild(box);
   });
   $("panelNext").hidden = !(left <= 0 || skip());
   $("panelNext").textContent = "다음으로 →";
   $("panelNext").onclick = () => goNode(n.next);
   $("panelWords").hidden = true;
-  revealPanel();
+  if (!stay) { revealPanel(); return; }
+  document.querySelectorAll("#panelBody .choice").forEach(c => c.classList.add("show")); // 펼치고 접을 때는 목록이 다시 떠오르지 않는다
+  renderTop();
+  const b = body.querySelector('[data-spot="' + stay + '"]');
+  if (b) b.focus({ preventScroll: true });
+  if (opened) opened.scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" });
 }
 function visitSpot(id, n, spot) {
   if (!Logic.visit(G, id, n, spot.id)) return;
   save();
-  clearPanel();
-  playLines([[null, spot.line, _c]], () => { showCard(spot.card); renderLook(id, n); });
+  S.openSpot = spot.id;
+  renderLook(id, n, spot.id);
 }
-function showCard(cid) {
-  const c = CARDS[cid];
-  const row = el("div", "line got");
+function toggleSpot(id, n, spotId) { S.openSpot = S.openSpot === spotId ? "" : spotId; renderLook(id, n, spotId); }
+function fillCard(row, c) {
   row.appendChild(el("b", "got-t", "📜 " + c.title));
   row.appendChild(el("p", "txt", c.text));
   row.appendChild(el("span", "got-p", "교과서 " + c.p + "쪽"));
+}
+function showCard(cid) {
+  const row = el("div", "line got");
+  fillCard(row, CARDS[cid]);
   $("log").appendChild(row);
   renderTop();
 }
@@ -578,7 +628,7 @@ function doRescue() {
   save();
   beginEvent(curEventId());
   if (card) showCard(card);
-  goNode(G.node);
+  goNode(G.node, true); // 구출로 받은 사료는 접지 않는다
   if (!quietEvent()) Sound.play("rescue");
   pulseLamps();
 }
@@ -746,7 +796,7 @@ function showEssayQ() {
 }
 /* 끝나고 틀린 것만 복기(벤치마크 2차): 어긋난 죽음·심판에서 틀린 사료와 그 까닭·쪽수. 카드가 보이는 순간 한 장씩 떠오름 */
 function renderReview() {
-  const items = Logic.reviewList(st, DEATHS, CARDS, NODES);
+  const items = Logic.reviewList(st, DEATHS, CARDS, NODES, ASKS);
   const box = $("reviewList"); box.innerHTML = "";
   $("reviewNone").hidden = !!items.length;
   items.forEach(it => {
@@ -799,7 +849,7 @@ async function submitAll() {
     choicesJson: JSON.stringify({
       v: 3, sid: S.sid, name: S.name, ban: S.ban, charName: st.charName, mode: S.mode,
       path: st.path.map(p => ({ node: p.node, pick: p.pick })), deaths: st.deathLog.map(d => d.id), dex: st.dex,
-      lampsLost: st.lampsLost, rescues: st.rescues, relics: st.relics, relicUsed: st.relicUsed, keys: st.keys, essayEra: st.essayEra, essay: st.essay, early: !!st.early, mins: eraMinutes(), ts: new Date().toISOString()
+      lampsLost: st.lampsLost, rescues: st.rescues, relics: st.relics, relicUsed: st.relicUsed, keys: st.keys, asks: st.asks, run: S.run, essayEra: st.essayEra, essay: st.essay, early: !!st.early, mins: eraMinutes(), ts: new Date().toISOString()
     })
   };
   Object.assign(payload, FocusGuard.payload());
@@ -878,9 +928,18 @@ function startExploreRun(eid) {
   G = Logic.newState(); G.explore = true; G.dex = st.dex; G.charName = st.charName;
   G.eraIdx = EVENTS[eid].era - 1;
   exploreEvent = eid;
+  nextExploreAsk(eid);
   G.node = EVENTS[eid].start;
   beginEvent(eid);
   goNode(G.node);
+}
+/* 자유 탐험에서는 들어갈 때마다 다음 물음이 나온다(본 게임에서 받은 물음 다음부터) */
+function nextExploreAsk(eid) {
+  const pre = EVENTS[eid].start.split("_")[0] + "_", tid = Object.keys(ASKS).find(k => k.startsWith(pre));
+  if (!tid) return;
+  const had = st.asks && st.asks[tid] >= 0 ? st.asks[tid] : -1;
+  S.exploreN[eid] = (S.exploreN[eid] || 0) + 1;
+  G.asks[tid] = (had + S.exploreN[eid]) % (1 + ASKS[tid].list.length);
 }
 function exitExploreRun() { save(); stopLines(); G = st; exploreEvent = null; renderExplore(); }
 function stopLines() { finishTyping(); S.queue = []; S.playing = false; S.onDone = null; $("nextBtn").hidden = true; }
@@ -893,7 +952,7 @@ function askRedo() {
     b.appendChild(el("p", "", st.submitted
       ? "앞에서 낸 기록은 선생님께 그대로 있어. 다시 끝까지 가서 제출하면 새 제출이 앞의 것을 대신해."
       : "지금까지 건넌 길과 쓴 글이 모두 지워져."));
-    b.appendChild(el("p", "note", "주인공 이름부터 다시 짓고 첫 시대부터 시작해. 모은 사료·도감·유품도 처음으로 돌아가."));
+    b.appendChild(el("p", "note", "주인공 이름부터 다시 짓고 첫 시대부터 시작해. 모은 사료·도감·유품도 처음으로 돌아가고, 만나는 상황도 달라질 수 있어."));
     const row = el("div", "row");
     const yes = el("button", "btn", "처음부터 다시 하기"); yes.type = "button"; yes.id = "redoYes";
     yes.addEventListener("click", doRedo);
@@ -909,6 +968,7 @@ function doRedo() {
   stopLines(); exploreEvent = null;
   try { localStorage.removeItem(storeKey()); sessionStorage.removeItem(storeKey() + ":out"); } catch (e) { /* 막히면 메모리만 */ }
   st = Logic.newState(); G = st;
+  nextRun(); S.exploreN = {};
   S.outText = "";
   S.mode = S.urlMode; // 앞 판의 모드 말고 이번 주소의 모드로
   ["s6Err", "outMsg", "realCount", "s1Err"].forEach(id => { if ($(id)) $(id).textContent = ""; });

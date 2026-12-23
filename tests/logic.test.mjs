@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS};', ctx);
-const { Logic, NODES, DEATHS, EVENTS, ERAS } = ctx.X;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,ASKS};', ctx);
+const { Logic, NODES, DEATHS, EVENTS, ERAS, ASKS } = ctx.X;
 const fresh = () => JSON.parse(JSON.stringify(Logic.newState())); // 저장·불러오기를 흉내 낸다
 const reload = st => JSON.parse(JSON.stringify(st));
 let n = 0;
@@ -175,6 +175,46 @@ t('하던 시대의 사건 순서: 옛 저장본은 옛 순서, 새로 시작한
   assert.strictEqual(ids(Logic.savedFlow(old, ERAS[0], EVENTS, 2)), '1A,1B,R');
   assert.strictEqual(ids(Logic.savedFlow(old, ERAS[0], EVENTS, 3)), '1A,1B,1C,R');
   const st = fresh(); Logic.fixFlow(st, ERAS[1], EVENTS, 2);
-  assert.strictEqual(ids(Logic.savedFlow(reload(st), ERAS[1], EVENTS, 3)), '2A,2D,2B,R');
+  assert.strictEqual(ids(Logic.savedFlow(reload(st), ERAS[1], EVENTS, 3)), ids(st.flow.ids.concat({ relic: true })));
+  assert.ok(['2A,2D,2B', '2A,2C,2B'].includes(st.flow.ids.join()), st.flow.ids.join());
+});
+const sids = []; for (let b = 1; b <= 8; b++) for (let i = 1; i <= 28; i++) sids.push('3' + String(b).padStart(2, '0') + String(i).padStart(2, '0'));
+t('사건 뽑기: 공통 2개는 모두 같고, 셋째 사건은 반마다 고르게 갈린다', () => {
+  ERAS.forEach(e => {
+    for (let b = 1; b <= 8; b++) {
+      const cnt = {};
+      sids.filter(s => s.slice(1, 3) === String(b).padStart(2, '0')).forEach(s => {
+        const f = Logic.flowOf(e, EVENTS, 2, s + '#0').filter(x => typeof x === 'string');
+        assert.strictEqual(f.length, 3); assert.strictEqual(f.filter(x => EVENTS[x].tier === '공통').length, 2);
+        const x = f.find(y => EVENTS[y].tier !== '공통'); cnt[x] = (cnt[x] || 0) + 1;
+      });
+      assert.ok(Object.keys(cnt).length === 2 && Math.min(...Object.values(cnt)) >= 5, e.name + ' ' + b + '반 ' + JSON.stringify(cnt));
+    }
+  });
+});
+t('바뀌는 상황: 같은 판이면 늘 같은 물음, 다음 판이면 달라지고, 세 물음이 고르게 나온다', () => {
+  let changed = 0, all = 0;
+  Object.keys(ASKS).forEach(id => {
+    const cnt = [0, 0, 0];
+    sids.forEach(s => {
+      const st = fresh(), i = Logic.pickAsk(st, id, ASKS, s + '#0'); cnt[i]++;
+      assert.strictEqual(Logic.pickAsk(reload(st), id, ASKS, 'zz'), i); // 저장된 물음이 우선
+      assert.strictEqual(Logic.pickAsk(fresh(), id, ASKS, s + '#0'), i);
+      all++; if (Logic.pickAsk(fresh(), id, ASKS, s + '#1') !== i) changed++;
+    });
+    assert.ok(Math.min(...cnt) > sids.length * 0.2, id + ' ' + cnt);
+  });
+  assert.ok(changed / all > 0.55, String(changed / all));
+});
+t('바뀌는 상황: 물음마다 맞는 사료만 통과하고, 사료를 낸 옛 저장본은 원래 물음을 지킨다', () => {
+  Object.keys(ASKS).forEach(id => [0, 1, 2].forEach(i => {
+    const n = Logic.askNode(NODES[id], id, ASKS, i), cards = NODES[n.rewind].look.spots.map(s => s.card);
+    cards.forEach(c => {
+      const st = fresh(); st.cards = cards.slice();
+      assert.strictEqual(Logic.trialCard(st, id, n, c).type, n.ok.includes(c) ? 'pass' : 'ask', id + i + c);
+    });
+  }));
+  const old = fresh(); delete old.asks; old.dead['1a_trial'] = ['c_hut'];
+  assert.strictEqual(Logic.pickAsk(old, '1a_trial', ASKS, '30512#0'), 0);
 });
 console.log('통과 ' + n + '건');

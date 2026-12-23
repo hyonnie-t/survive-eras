@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,CARDS};', ctx);
-const { Logic, NODES, DEATHS, EVENTS, ERAS, CARDS } = ctx.X;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,CARDS,ASKS};', ctx);
+const { Logic, NODES, DEATHS, EVENTS, ERAS, CARDS, ASKS } = ctx.X;
 const reload = st => JSON.parse(JSON.stringify(st));
 const fresh = () => reload(Logic.newState());
 let n = 0;
@@ -75,12 +75,12 @@ t('무작위 학생 400명: 세 모드 모두 끝까지 건너고, 시대마다 
     let st = fresh();
     ERAS.forEach(e => {
       st.lamps = 3;
-      Logic.flowOf(e, EVENTS, 1 + s % 3).filter(x => typeof x === 'string').forEach(eid => {
+      Logic.flowOf(e, EVENTS, 1 + s % 3, 's' + s).filter(x => typeof x === 'string').forEach(eid => {
         st.node = EVENTS[eid].start; let guard = 0;
         while (st.node !== 'END') {
           assert.ok(++guard < 90, eid + ' 끝나지 않음');
           st = reload(st);
-          const id = st.node, x = NODES[id];
+          const id = st.node, x = NODES[id].trial ? Logic.askNode(NODES[id], id, ASKS, Logic.pickAsk(st, id, ASKS, "s" + s)) : NODES[id];
           if (st.lamps <= 0 && !Logic.relicLamp(st, e.id)) { if (rnd(2)) Logic.rescue(st, '30501', null, null); else { Logic.restartEvent(st, eid, EVENTS[eid], NODES); continue; } }
           if (x.look) { Logic.shuffled(x.look.spots, String(s + guard)).forEach(p => Logic.visit(st, id, x, p.id)); st.node = x.next; }
           else if (x.choices) { if (rnd(4) === 0) Logic.relicPath(st, e.id, id, x, DEATHS); Logic.choose(st, id, x, x.choices[rnd(x.choices.length)].id, DEATHS, eid); }

@@ -1,4 +1,4 @@
-/* 시대를 건너 살아남기 — 판정 로직(logic.js). 화면을 건드리지 않는다. 같은 입력이면 늘 같은 결과(무작위 없음). */
+/* 시대를 건너 살아남기 — 판정 로직(logic.js). 화면을 건드리지 않는다. 같은 입력이면 늘 같은 결과(상황 뽑기도 «학번 + 몇 번째 판»으로 정한다). */
 const Logic = (() => {
   const LAMPS = 3;
 
@@ -26,23 +26,44 @@ const Logic = (() => {
       path: [], deathLog: [], dex: [], rescues: [],
       pendingDeath: null, pendingReal: null, atEnding: false, submitted: false, explore: false,
       lampsLost: 0, doneEvents: [], trialMiss: [],
-      relics: {}, relicUsed: {}, relicAt: {}, keys: [], times: {}, early: false, essayEra: 0, essay: ""
+      relics: {}, relicUsed: {}, relicAt: {}, asks: {}, keys: [], times: {}, early: false, essayEra: 0, essay: ""
     };
   }
 
-  /* 모드에 따른 시대 진행표: 공통 = 1부터, 기본 = 2부터, 유연 = 3에서만 */
-  const TIER = { "공통": 1, "기본": 2, "유연": 3 };
-  function flowOf(era, events, mode) {
-    return era.flow.filter(f => f.relic || mode >= TIER[events[f].tier]);
+  /* 씨앗으로 0 ~ n-1 가운데 하나. 같은 씨앗이면 늘 같은 값 */
+  function pickOf(n, seedText) {
+    let h = hash(seedText);
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); // 이웃한 학번끼리도 고르게 흩어지게
+    return ((h ^ (h >>> 16)) >>> 0) % n;
+  }
+  /* 모드에 따른 시대 진행표: 1 = 공통 2개 / 2 = 공통 2개 + 나머지에서 하나 뽑기(학생마다 다름) / 3 = 모두 */
+  function flowOf(era, events, mode, seed) {
+    const rest = era.flow.filter(f => !f.relic && events[f].tier !== "공통");
+    const one = rest[pickOf(rest.length, seed + ":flow:" + era.id)];
+    return era.flow.filter(f => f.relic || events[f].tier === "공통" || mode >= 3 || (mode === 2 && f === one));
   }
   /* 시대를 시작할 때 사건 순서를 저장해 둔다. stepIdx는 «몇 번째 칸»이라, 사건을 더해 다시 배포해도 하던 시대의 자리가 밀리지 않는다 */
-  function fixFlow(st, era, events, mode) {
-    st.flow = { era: era.id, ids: flowOf(era, events, mode).filter(f => typeof f === "string") };
+  function fixFlow(st, era, events, mode, seed) {
+    st.flow = { era: era.id, ids: flowOf(era, events, mode, seed).filter(f => typeof f === "string") };
   }
   /* 저장된 순서대로. flow가 없는 저장본은 2026-12-23 전에 시작한 시대라 그때 순서(기본 사건 없음)를 쓴다 */
   function savedFlow(st, era, events, mode) {
     if (st.flow && st.flow.era === era.id && st.flow.ids.every(id => events[id])) return st.flow.ids.concat({ relic: true });
-    return flowOf(era, events, mode).filter(f => f.relic || events[f].tier !== "기본");
+    return era.flow.filter(f => f.relic || events[f].tier === "공통" || (mode >= 3 && events[f].tier === "유연"));
+  }
+
+  /* ── 바뀌는 상황: 근거 내기의 물음을 학생마다 다르게. 한번 정해진 물음은 저장해서 새로고침해도 그대로다 ── */
+  function pickAsk(st, nodeId, asks, seed) {
+    const n = 1 + (asks[nodeId] ? asks[nodeId].list.length : 0);
+    st.asks = st.asks || {};
+    if (!(st.asks[nodeId] >= 0 && st.asks[nodeId] < n)) st.asks[nodeId] = (st.dead[nodeId] || []).length ? 0 : pickOf(n, seed + ":ask:" + nodeId); // 이미 사료를 낸 옛 저장본은 그때 물음(0번)
+    return st.asks[nodeId];
+  }
+  /* 원래 심판 노드에 i번 물음을 끼운 노드. 0번은 원래 물음 */
+  function askNode(node, nodeId, asks, i) {
+    const a = i > 0 && asks[nodeId] && asks[nodeId].list[i - 1];
+    if (!a) return Object.assign({}, node, { ask: 0 });
+    return Object.assign({}, node, { ask: i, lines: [a.q], ok: a.ok, pass: a.pass, replies: a.replies, fallback: { t: "딱 맞는 건 못 찾았다고 솔직하게 말한다", line: asks[nodeId].none } });
   }
 
   /* 🔑 길: 그 사료를 모았을 때만 고를 수 있다 */
@@ -143,7 +164,7 @@ const Logic = (() => {
     if (!st.cards.includes(cardId) || (st.dead[nodeId] || []).includes(cardId)) return { type: "blocked" };
     if (node.ok.includes(cardId)) { st.node = node.next; return { type: "pass", next: node.next }; }
     st.dead[nodeId] = (st.dead[nodeId] || []).concat(cardId);
-    if (!st.explore) { st.lamps = Math.max(0, st.lamps - 1); st.lampsLost += 1; st.trialMiss = (st.trialMiss || []).concat({ node: nodeId, card: cardId }); }
+    if (!st.explore) { st.lamps = Math.max(0, st.lamps - 1); st.lampsLost += 1; st.trialMiss = (st.trialMiss || []).concat({ node: nodeId, card: cardId, ask: node.ask || 0 }); }
     return { type: "ask", reply: node.replies[cardId] || "그 사료로는 설명이 안 돼." };
   }
   function trialNoEvidence(st, node) {
@@ -215,7 +236,7 @@ const Logic = (() => {
 
   /* 다시 볼 것(엔딩 복기): 어긋난 죽음과 심판에서 틀린 사료만, 처음 겪은 순서대로 한 번씩.
      역사 속 죽음은 실수가 아니라 넣지 않는다. 자유 탐험은 임시 상태라 여기 안 잡힌다. */
-  function reviewList(st, deaths, cards, nodes) {
+  function reviewList(st, deaths, cards, nodes, asks) {
     const out = [], seen = {};
     st.deathLog.forEach(d => {
       const x = deaths[d.id];
@@ -224,7 +245,7 @@ const Logic = (() => {
       out.push({ kind: "slip", era: x.era, title: x.title, why: x.why, p: x.p, calm: x.tone === "calm" });
     });
     (st.trialMiss || []).forEach(m => {
-      const c = cards[m.card], n = nodes[m.node];
+      const c = cards[m.card], n = nodes[m.node] && askNode(nodes[m.node], m.node, asks || {}, m.ask || 0); // 그때 받은 물음의 대꾸
       if (!c || !n || seen["t:" + m.node + m.card]) return;
       seen["t:" + m.node + m.card] = true;
       out.push({ kind: "trial", era: Number(String(m.node)[0]) || 0, title: c.title, why: (n.replies && n.replies[m.card]) || "그 사료로는 설명이 안 돼.", p: c.p });
@@ -232,5 +253,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, flowOf, fixFlow, savedFlow, isLocked, leaveRelic, relicFor, relicPath, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
+  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
 })();
