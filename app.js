@@ -1,7 +1,7 @@
 /* 시대를 건너 살아남기 — 화면(app.js). 판정은 logic.js, 콘텐츠는 data.js.
  * 주소 옵션: ?sid=30512&name=이름 / ?preview=1(저장 안 함)
  *   길이 조절: ?mode=1|2|3(시대마다 사건 2개 | 3개(셋째는 학생마다 다름) | 4개, 기본 2. 시대를 새로 시작할 때마다 지금 주소의 값을 따른다)
- *            ?upto=1~4(이번 시간에 열어 둘 마지막 시대, 기본 4) / ?write=0(마지막 글을 안 써도 제출) */
+ *            ?upto=1~4(이번 시간에 열어 둘 마지막 시대, 기본 4) / ?all=2026-12-30(이날부터는 upto와 상관없이 모두 열림) / ?write=0(마지막 글을 안 써도 제출) */
 const CONFIG = {
   SHEET_WEBAPP_URL: "https://script.google.com/macros/s/AKfycbyXSjCfWY_HiZFqW_OBR-FQDoIfF1z_STqyKWUI31MacHeY3u7hbirFSFDvW-5yuUHaJQ/exec",
   /* 포털 커리큘럼 관리에 이 id 하나로 등록한다(글자까지 같아야 진행률에 잡힌다). */
@@ -1055,7 +1055,7 @@ function init() {
   S.preview = q.get("preview") === "1";
   S.urlMode = S.mode = ["1", "3"].includes(q.get("mode")) ? Number(q.get("mode")) : 2;
   S.write = q.get("write") !== "0";
-  S.upto = Math.min(4, Math.max(1, Number(q.get("upto")) || 4));
+  S.upto = Logic.uptoOn(q.get("upto"), q.get("all"), new Date());
   let sid = (q.get("sid") || "").trim(), name = (q.get("name") || "").trim();
   if (S.preview) { $("previewBar").hidden = false; if (!sid) sid = "30500"; if (!name) name = "미리보기"; $("pvJump").hidden = false; }
   $("sid").value = sid; $("sname").value = name;
