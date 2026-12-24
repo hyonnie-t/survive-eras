@@ -38,8 +38,10 @@ p{margin:0 0 var(--space-2)}
 .tb-lamps{display:inline-block;white-space:nowrap}
 .tb-lamps .off,.lamps-big .off{filter:grayscale(1);opacity:.3}
 .tb-btn{background:var(--night-2);color:var(--night-ink);border:1px solid var(--night-line);border-radius:var(--r2);padding:0 var(--space-2);min-height:44px;min-width:44px;font-weight:600;cursor:pointer;white-space:nowrap}
+.tb-state{display:flex;align-items:center;gap:var(--space-2)}
+.tb-hint{white-space:nowrap;color:var(--lamp);font-weight:600;font-size:16px}
 .tb-btn:hover{border-color:var(--lamp)}
-@media (max-width:420px){.tb-era{font-size:16px;line-height:1.2}.bar{gap:var(--space-1)}}
+@media (max-width:420px){.tb-era{font-size:16px;line-height:1.2}.bar{gap:var(--space-1)}.tb-state{flex-direction:column;align-items:flex-start;gap:0;line-height:1.4}} /* 폰: 긴 시대 이름이 세 줄이 되지 않게 힌트를 등불 아래로 */
 
 /* 공통 */
 .card{background:var(--page);border-radius:var(--r2);padding:var(--space-3);margin-bottom:var(--space-3)}
@@ -95,7 +97,7 @@ textarea{line-height:1.6;resize:vertical}
 .art{margin:calc(var(--space-3)*-1) calc(var(--space-3)*-1) var(--space-3);aspect-ratio:2/1;background:var(--night-2)}
 .era-card .art{margin:calc(var(--space-4)*-1) calc(var(--space-4)*-1) var(--space-3)}
 .art img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
-.art-relic{aspect-ratio:5/2}
+.art-relic{aspect-ratio:10/3}
 @media (min-width:768px){.art{margin:calc(var(--space-4)*-1) calc(var(--space-4)*-1) var(--space-3);aspect-ratio:5/2}.art-end{aspect-ratio:3/1}}
 
 /* 이야기 칸 */
@@ -160,12 +162,15 @@ textarea{line-height:1.6;resize:vertical}
 .choice.picked{background:var(--lamp-wash);border-color:var(--lamp-deep);box-shadow:inset 0 0 0 2px var(--lamp-deep)}
 .choice.picked .k{background:var(--lamp-ink);color:var(--lamp)}
 .relic-btn{background:var(--night-2);color:var(--lamp);border:1px solid var(--lamp);border-radius:var(--r2);padding:var(--space-2) var(--space-3);min-height:48px;font-weight:600;font-size:16px;cursor:pointer;text-align:left}
+.relic-btn b,.relic-btn span{display:block}
+.relic-btn span{font-weight:400;color:var(--night-ink)}
 .relic-btn:hover{background:var(--night-line)}
 .reply{background:var(--lamp-wash);color:var(--ink);border-radius:var(--r1);padding:var(--space-2) var(--space-3);margin:var(--space-2) 0 0;font-size:16px}
 .words{font-size:16px;margin:var(--space-2) 0 0;line-height:2;color:var(--night-ink)}
 .words-label{color:var(--night-muted);margin-right:var(--space-2)}
 .word{margin-right:var(--space-2)}
 .panel .term{color:var(--lamp)!important}
+.panel .reply .term{color:var(--lamp-text)!important}
 
 /* 어긋난 죽음 */
 .death,.memory{background:var(--night-2);color:var(--night-ink)}

@@ -13,7 +13,7 @@
 <meta property="og:image:height" content="671">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/Tenada.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="previewBar" class="preview-bar" hidden>미리보기 모드 — 저장되지 않아. 활동을 다 안 해도 넘어갈 수 있어.</div>
@@ -22,7 +22,10 @@
 <header id="topbar" class="topbar" hidden>
   <div class="wrap bar">
     <span id="tbEra" class="tb-era"></span>
-    <span id="tbLamps" class="tb-lamps" aria-label="남은 등불"></span>
+    <span class="tb-state">
+      <span id="tbLamps" class="tb-lamps" aria-label="남은 등불"></span>
+      <span id="tbHint" class="tb-hint" hidden>🎁 힌트 1</span>
+    </span>
     <button id="tbCards" class="tb-btn" type="button" aria-label="모은 사료 보기">📜 <b id="tbCardN">0</b></button>
     <button id="tbDex" class="tb-btn" type="button" aria-label="도감 보기">💀 <b id="tbDexN">0</b></button>
     <button id="tbSound" class="tb-btn" type="button" aria-pressed="false" aria-label="효과음 켜기">🔇</button>
@@ -66,8 +69,8 @@
       <input id="charName" maxlength="8" autocomplete="off">
       <dl class="rule-box">
         <div><dt>🏮 등불</dt><dd>시대마다 3개. 시대와 어긋난 길을 고르면 하나 꺼지고 그 갈림길로 돌아와.</dd></div>
-        <div><dt>📜 사료</dt><dd>둘러보면 모여. 물음에 근거로 내야 하고, 사료가 있어야 나오는 길도 있어.</dd></div>
-        <div><dt>🎁 유품</dt><dd>시대가 끝날 때 사료 하나를 남기면 다음 생에서 너를 도와줘.</dd></div>
+        <div><dt>📜 사료</dt><dd>둘러보면 모여. 물음에 근거로 내면 돼. 맞는 게 없으면 한 곳 더 둘러볼 수 있어.</dd></div>
+        <div><dt>🎁 유품</dt><dd>시대가 끝날 때 사료 하나를 가져가. 다음 시대에서 쓸 힌트 1개가 돼.</dd></div>
         <div><dt>🛟 구출</dt><dd>등불이 다 꺼지면 옆 친구를 불러.</dd></div>
       </dl>
       <p id="s1Err" class="err" role="alert"></p>
@@ -86,7 +89,7 @@
       <div id="eraRelic" class="era-relic" hidden>
         <b id="eraRelicT"></b>
         <p id="eraRelicS"></p>
-        <p class="note">갈림길에서 꺼내면 어긋난 길 하나를 지워 줘. 안 꺼내면 등불이 다 꺼졌을 때 하나를 켜 줘.</p>
+        <p class="note"><b>🎁 힌트 1개</b>가 있어. 막히면 «힌트 쓰기»를 눌러. 안 쓰고 아껴 두면 등불이 다 꺼졌을 때 하나를 켜 줘.</p>
       </div>
       <p id="eraLocked" class="locked" hidden>🔒 이 시대는 다음 시간에 열려. 지금까지 한 건 저장돼 있어.</p>
       <button id="eraGo" class="btn wide" type="button">이 시대에서 눈을 뜬다</button>
@@ -188,6 +191,8 @@
         <div class="card">
           <figure class="art art-relic"><img src="scenes/relic.webp" loading="lazy" width="1200" height="678" alt="" decoding="async"></figure>
           <h2 id="rlEra"></h2>
+          <p id="rlHelp" class="era-relic">🎁 하나를 가져가면 다음 시대에서 쓸 <b>힌트 1개</b>가 생겨. 막힐 때 누르면 도와줘.</p>
+          <h3>① 가져갈 사료 하나 고르기</h3>
           <p id="rlGuide"></p>
           <div id="rlCards" class="choices"></div>
         </div>
@@ -283,8 +288,8 @@
 
 <script src="focus_guard.js"></script>
 <script src="glossary.js"></script>
-<script src="data.js?v=10"></script>
-<script src="logic.js?v=10"></script>
-<script src="app.js?v=13"></script>
+<script src="data.js?v=11"></script>
+<script src="logic.js?v=11"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
