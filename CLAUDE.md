@@ -66,6 +66,7 @@
 | `asks`(받은 물음 번호) | 남음. 없는 옛 저장본은 이미 사료를 냈으면 0번, 아니면 새로 뽑음 | 그대로(같은 물음) | 그대로 | 들어갈 때마다 다음 물음, 본 기록은 안 바뀜 | choicesJson | 그대로 | 지움 | `pickAsk`·`nodeOf`·`nextExploreAsk` |
 | `trialMiss[].ask` | 남음. 없으면 0번 | 그대로 | 그대로 | 안 남김 | 안 나감(엔딩 «다시 볼 것»에 그 물음의 까닭) | 그대로 | 지움 | `trialCard`·`reviewList` |
 | `S.run`(몇 번째 판, 따로 저장 `…:run`) | 남음 | 그대로 | 그대로 | 그대로 | choicesJson `run` | 그대로 | 1 늘어남 | `loadRun`·`nextRun`·`seed` |
+| `S.upto`(열린 시대. 주소 `upto`·`all`로 정함, 저장 안 함) | 주소와 오늘 날짜로 다시 정함(켜 둔 채 날이 바뀌면 새로고침해야 열림) | 그대로 | 그대로 | 안 봄(모든 사건) | 안 나감 | 그대로 | 그대로 | `uptoOn`·`enterEra` |
 
 - 바깥에서 쓰는 곳: 포털 커리큘럼(id = `CONFIG.GAME_NAME`), 백엔드 시트(`choiceSummary`·`reflection`·`choicesJson`), 패들렛 주소. 열 이름은 그대로고 `choicesJson`만 `v:3`(`essays` 대신 `relics`·`essay`).
 - 왕복: «사건 처음부터» 뒤 등불·사료·유품·🔑·지나온 길이 그 사건 전과 같은지 `tests/relic.test.mjs`가 본다.
