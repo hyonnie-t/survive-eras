@@ -116,6 +116,13 @@ t('모든 심판: 2곳만 골라 맞는 카드를 못 얻어도 근거 없음 �
     }
   });
 });
+t('차시 주소: all 날짜 전에는 upto까지, 그날 0시부터는 모두 열린다', () => {
+  const d = (...a) => new Date(...a), a = '2026-12-29';
+  assert.strictEqual(Logic.uptoOn('2', a, d(2026, 11, 28, 23, 59)), 2); assert.strictEqual(Logic.uptoOn('2', a, d(2026, 11, 29, 0, 0)), 4);
+  assert.strictEqual(Logic.uptoOn('2', a, d(2027, 0, 4)), 4);
+  [null, '', '1-5', 'abc'].forEach(x => assert.strictEqual(Logic.uptoOn('2', x, d(2027, 5, 1)), 2));
+  assert.strictEqual(Logic.uptoOn(null, null, d()), 4); assert.strictEqual(Logic.uptoOn('9', null, d()), 4); assert.strictEqual(Logic.uptoOn('-1', null, d()), 1);
+});
 t('구출: 같은 반 다른 학생만, 등불 1개와 못 본 카드 1장', () => {
   assert.ok(!Logic.rescueCheck('30512', '30512').ok);
   assert.ok(!Logic.rescueCheck('30512', '30612').ok);

@@ -87,6 +87,12 @@ const Logic = (() => {
     st.relicUsed[eraId] = "path"; st.relicAt = Object.assign({}, st.relicAt, { [eraId]: nodeId });
     return bad.id;
   }
+  /* 열어 둘 마지막 시대. all(YYYY-MM-DD)이 오늘이거나 지났으면 모두 연다: 포털 주소 하나로 1·2차시를 같이 쓴다. 날짜는 기기 시각 */
+  function uptoOn(upto, all, now) {
+    const p = x => String(x).padStart(2, "0"), today = now.getFullYear() + "-" + p(now.getMonth() + 1) + "-" + p(now.getDate());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(all || "") && today >= all) return 4;
+    return Math.min(4, Math.max(1, Number(upto) || 4));
+  }
   /* 근거 내기에서 힌트(유품) 쓰기(2026-12-24). 맞는 사료를 모았으면 틀린 사료 하나를 지우고(strike), 지울 게 없으면 남은 것이 맞다고 알려 준다(sure).
      맞는 사료를 못 모았으면 그 사실을 알려 주고 한 곳 더 보러 간다(none). 단추는 어느 경우에나 보인다: 보이고 안 보이는 것이 답을 알려 주지 않게 */
   function relicTrial(st, eraId, nodeId, node, lookNode) {
@@ -269,5 +275,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
+  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
 })();
