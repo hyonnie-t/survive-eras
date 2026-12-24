@@ -106,6 +106,7 @@ function renderTop() {
   const era = exploreEvent ? ERAS[EVENTS[exploreEvent].era - 1] : curEra();
   $("tbEra").textContent = era.name;
   $("tbLamps").innerHTML = G.explore ? "🧭 탐험 중" : lampText(G.lamps);
+  $("tbHint").hidden = !Logic.relicFor(G, era.id) || !$("s5").hidden; // 남은 힌트(유품)가 있을 때만. 새로 고르는 화면에서는 숨긴다
   $("tbCardN").textContent = G.cards.length;
   $("tbDexN").textContent = st.dex.length;
   renderSound();
@@ -432,7 +433,7 @@ function renderLook(id, n, stay) {
   const limit = Logic.lookLimit(G, id, n), v = G.visited[id] || [];
   const left = limit - v.length;
   $("panelQ").textContent = "어디를 들러 볼까?";
-  $("panelNote").textContent = left > 0 ? left + "곳 더 들를 수 있어." : "다 둘러봤어. 들른 곳을 누르면 다시 읽을 수 있어.";
+  $("panelNote").textContent = left > 0 ? left + "곳만 들르면 돼. 궁금한 곳부터 가 봐." + (v.length + left < n.look.spots.length ? " 나중에 물음에 맞는 답이 없으면 한 곳 더 볼 수 있어." : "") : "다 둘러봤어. 들른 곳을 누르면 다시 읽을 수 있어.";
   const body = $("panelBody"); body.innerHTML = "";
   let opened = null;
   Logic.shuffled(n.look.spots, S.sid + id).forEach((s, i) => {
@@ -503,14 +504,20 @@ function renderFork(id, n, relicSaid) {
   });
   const rl = Logic.relicFor(G, curEra().id);
   if (rl && n.choices.some(c => c.death && DEATHS[c.death].kind === "slip" && !dead.includes(c.id))) {
-    const b = el("button", "relic-btn", "🎁 유품 꺼내기 — 어긋난 길 하나 지우기 (이번 시대에 한 번)"); b.type = "button";
-    b.addEventListener("click", () => useRelic(id, n));
-    body.appendChild(b);
+    body.appendChild(hintButton("틀린 길 하나를 지워 줘", () => useRelic(id, n)));
   }
   $("panelReply").hidden = !relicSaid;
   if (relicSaid) $("panelReply").textContent = relicSaid;
   renderWords(order.map(c => c.t).join(" "));
   revealPanel();
+}
+/* 힌트 단추: 갈림길과 근거 내기에서 같은 모양, 같은 자리(고르는 칸 맨 아래) */
+function hintButton(what, onClick) {
+  const b = el("button", "relic-btn"); b.type = "button";
+  b.appendChild(el("b", "", "🎁 힌트 쓰기"));
+  b.appendChild(el("span", "", what + " · 이번 시대에 한 번"));
+  b.addEventListener("click", onClick);
+  return b;
 }
 function useRelic(id, n) {
   const rl = Logic.relicFor(G, curEra().id);
@@ -519,7 +526,7 @@ function useRelic(id, n) {
   const why = DEATHS[n.choices.find(c => c.id === gone).death].why.split(". ")[0].replace(/[.]$/, "") + "."; // 왜 어긋난 길인지 첫 문장
   save();
   if (!quietEvent()) Sound.play("pass");
-  renderFork(id, n, "🎁 유품 «" + CARDS[rl.card].title + "» 덕분에 어긋난 길 하나가 지워졌어. " + why);
+  renderFork(id, n, "🎁 «" + CARDS[rl.card].title + "» 힌트로 틀린 길 하나를 지웠어. " + why);
 }
 function pickChoice(id, n, cid) {
   const r = Logic.choose(G, id, n, cid, DEATHS, curEventId());
@@ -567,9 +574,9 @@ function showMemoryScreen(did) {
 function leaveMemory() { G.pendingDeath = null; save(); goNode(G.node); }
 
 /* ── 심판 ── */
-function renderTrial(id, n) {
-  $("panelQ").textContent = "근거를 골라 줘";
-  $("panelNote").textContent = "모은 사료 가운데 하나를 내 줘. 물음과 안 맞는 사료면 등불이 하나 꺼져.";
+function renderTrial(id, n, hintSaid) {
+  $("panelQ").textContent = "❓ " + n.lines[n.lines.length - 1][1]; // 물음을 고르는 칸 바로 위에(앞 글 속에 묻히지 않게, 2026-12-24)
+  $("panelNote").textContent = "답이 되는 사료를 하나 골라 줘. 틀리면 등불이 하나 꺼져.";
   const body = $("panelBody"); body.innerHTML = "";
   const look = NODES[n.rewind].look.spots.map(s => s.card);
   const mine = Logic.shuffled(look.filter(c => G.cards.includes(c)), S.sid + id);
@@ -580,12 +587,23 @@ function renderTrial(id, n) {
     body.appendChild(b);
   });
   /* 덜 둘러본 곳이 있으면 늘 보인다. 맞는 사료가 없을 때만 보이면 단추가 답을 알려 준다(2026-12-23) */
-  if ((G.visited[n.rewind] || []).length < NODES[n.rewind].look.spots.length) body.appendChild(panelButton(mine.length + 1, n.fallback.t, "다시 둘러보러 가기", () => trialNone(n), "none"));
+  if ((G.visited[n.rewind] || []).length < NODES[n.rewind].look.spots.length) body.appendChild(panelButton("🔍", "여기엔 답이 없는 것 같아", "한 곳 더 둘러보기 · 등불은 안 꺼져", () => trialNone(n), "none"));
+  if (Logic.relicFor(G, curEra().id)) body.appendChild(hintButton("답 찾는 걸 도와줘", () => useRelicTrial(id, n)));
   /* 미리보기에서 둘러보기를 건너뛰면 낼 사료가 없어 맴돈다. 여기서도 넘어갈 수 있게 한다 */
   $("panelNext").hidden = !skip(); $("panelNext").textContent = "다음으로 →"; $("panelNext").onclick = () => goNode(n.next);
-  $("panelReply").hidden = true;
+  $("panelReply").hidden = !hintSaid;
+  if (hintSaid) $("panelReply").textContent = hintSaid;
   renderWords(mine.map(c => CARDS[c].text).join(" "));
   revealPanel();
+}
+function useRelicTrial(id, n) {
+  const r = Logic.relicTrial(G, curEra().id, id, n, NODES[n.rewind]);
+  if (!r) return;
+  save();
+  if (!quietEvent()) Sound.play("pass");
+  renderTop();
+  if (r.type === "none") { clearPanel(); playLines([[null, "🎁 힌트: 모은 사료 중에는 답이 없어. 한 곳 더 둘러보자.", _c]], () => goNode(r.next)); return; }
+  renderTrial(id, n, r.type === "sure" ? "🎁 힌트: 남은 사료가 맞아. 그걸 골라 봐." : "🎁 힌트: «" + CARDS[r.card].title + "»" + (hasBatchim(CARDS[r.card].title) ? "은" : "는") + " 답이 아니야. 하나를 지웠어.");
 }
 function trialPick(id, n, cid) {
   const r = Logic.trialCard(G, id, n, cid);
@@ -683,8 +701,9 @@ function renderRelic() {
   const mine = eraCards(era.id), kept = st.relics[era.id] || {};
   S.relicPick = mine.includes(kept.card) ? kept.card : "";
   $("rlEra").textContent = era.name + "을 건넜어".replace("을", hasBatchim(era.name) ? "을" : "를");
-  $("rlGuide").textContent = last ? "교실로 가져갈 사료 하나를 골라 줘." : "다음 생으로 하나만 가져갈 수 있어. 다음 시대에서 어긋난 길 하나를 지우거나, 등불이 다 꺼졌을 때 하나를 켜 줘.";
-  $("rlLabel").textContent = era.relicQ;
+  $("rlGuide").textContent = last ? "정답은 없어. 제일 기억에 남는 걸로 골라." : "정답은 없어. 뭘 골라도 똑같은 힌트가 돼. 마음에 드는 걸로 골라.";
+  $("rlHelp").hidden = last;
+  $("rlLabel").textContent = "② " + era.relicQ;
   $("rlNote").textContent = last ? "교실의 너에게 남기는 쪽지야. 마지막 화면에 다시 나와." : "다음 생의 너에게 남기는 쪽지야. 쓴 문장은 다음 시대 첫 화면에 다시 나와.";
   const box = $("rlCards"); box.innerHTML = "";
   mine.forEach((c, i) => {
@@ -708,7 +727,7 @@ function renderRelic() {
   $("esPathCard").hidden = !forks.length;
 }
 /* 받침이 있으면 을, 없으면 를 */
-function hasBatchim(w) { const c = w.charCodeAt(w.length - 1) - 44032; return c >= 0 && c < 11172 && c % 28 !== 0; }
+function hasBatchim(w0) { const w = String(w0).replace(/[^가-힣]+$/, ""), c = w.charCodeAt(w.length - 1) - 44032; return c >= 0 && c < 11172 && c % 28 !== 0; }
 function pickRelic(c) {
   S.relicPick = c;
   document.querySelectorAll("#rlCards .choice").forEach(b => { const on = b.dataset.card === c; b.classList.toggle("picked", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });

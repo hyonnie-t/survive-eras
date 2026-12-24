@@ -39,6 +39,33 @@ t('유품: 바로 다음 시대에서만, 한 번만 쓴다. 등불과 도감은
   assert.strictEqual(Logic.relicFor(st, 2), null); assert.strictEqual(Logic.relicPath(st, 2, '2b_fork2', NODES['2b_fork2'], DEATHS), null);
   st.lamps = 0; assert.strictEqual(Logic.relicLamp(st, 2), null); assert.strictEqual(st.lamps, 0);
 });
+t('힌트: 근거 내기 물음 48개 모두에서 맞는 사료는 안 지우고, 한 번만 쓴다', () => {
+  let count = 0;
+  Object.entries(NODES).filter(([, x]) => x.ok).forEach(([id, base]) => [0, 1, 2].forEach(i => {
+    count++;
+    const q = Logic.askNode(base, id, ASKS, i), look = NODES[q.rewind], all = look.look.spots.map(s => s.card), era = EVENTS[eventOf(id)].era;
+    const ready = cards => { const st = fresh(); st.cards = cards.slice(); st.relics[era - 1] = { card: 'c_hut', text: '' }; return st; };
+    const bad = all.filter(c => !q.ok.includes(c)), good = all.find(c => q.ok.includes(c));
+    let st = ready([good, bad[0]]), r = Logic.relicTrial(st, era, id, q, look);
+    assert.strictEqual(r.type, 'strike'); assert.strictEqual(r.card, bad[0]); assert.strictEqual(st.lamps, 3); assert.strictEqual(st.trialMiss.length, 0);
+    assert.strictEqual(Logic.trialCard(st, id, q, bad[0]).type, 'blocked');
+    assert.strictEqual(Logic.relicTrial(st, era, id, q, look), null); assert.strictEqual(Logic.trialCard(st, id, q, good).type, 'pass');
+    st = ready(bad); st.visited[q.rewind] = look.look.spots.filter(s => bad.includes(s.card)).map(s => s.id);
+    r = Logic.relicTrial(st, era, id, q, look);
+    assert.strictEqual(r.type, 'none'); assert.strictEqual(st.node, q.rewind); assert.strictEqual(st.lamps, 3);
+    assert.ok(Logic.canVisit(st, q.rewind, look, look.look.spots.find(s => s.card === good).id));
+    st = ready([good, bad[0]]); st.dead[id] = [bad[0]];
+    assert.strictEqual(Logic.relicTrial(st, era, id, q, look).type, 'sure');
+  }));
+  assert.strictEqual(count, 48);
+});
+t('힌트: 근거 내기에서 쓴 것도 사건 처음부터 하면 돌려받고, 새로고침해도 한 번뿐이다', () => {
+  let st = fresh(); Logic.leaveRelic(st, 1, 'c_hut', '');
+  const q = NODES['2a_trial'], look = NODES[q.rewind]; st.cards = look.look.spots.map(s => s.card);
+  assert.ok(Logic.relicTrial(st, 2, '2a_trial', q, look)); st = reload(st);
+  assert.strictEqual(Logic.relicFor(st, 2), null);
+  Logic.restartEvent(st, '2A', EVENTS['2A'], NODES); assert.ok(Logic.relicFor(st, 2)); assert.ok(!st.dead['2a_trial']);
+});
 t('유품: 안 꺼낸 채 등불이 다 꺼지면 하나를 켠다(새로고침해도 두 번은 안 된다)', () => {
   let st = fresh(); Logic.leaveRelic(st, 1, 'c_hut', '');
   assert.strictEqual(Logic.relicLamp(st, 2), null);

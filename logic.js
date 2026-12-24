@@ -87,6 +87,22 @@ const Logic = (() => {
     st.relicUsed[eraId] = "path"; st.relicAt = Object.assign({}, st.relicAt, { [eraId]: nodeId });
     return bad.id;
   }
+  /* 근거 내기에서 힌트(유품) 쓰기(2026-12-24). 맞는 사료를 모았으면 틀린 사료 하나를 지우고(strike), 지울 게 없으면 남은 것이 맞다고 알려 준다(sure).
+     맞는 사료를 못 모았으면 그 사실을 알려 주고 한 곳 더 보러 간다(none). 단추는 어느 경우에나 보인다: 보이고 안 보이는 것이 답을 알려 주지 않게 */
+  function relicTrial(st, eraId, nodeId, node, lookNode) {
+    if (!relicFor(st, eraId)) return null;
+    const dead = st.dead[nodeId] || [];
+    const mine = lookNode.look.spots.map(s => s.card).filter(c => st.cards.includes(c));
+    let r;
+    if (!mine.some(c => node.ok.includes(c))) { trialNoEvidence(st, node); r = { type: "none", next: node.rewind }; }
+    else {
+      const bad = mine.find(c => !node.ok.includes(c) && !dead.includes(c));
+      if (bad) { st.dead[nodeId] = dead.concat(bad); r = { type: "strike", card: bad }; }
+      else r = { type: "sure" };
+    }
+    st.relicUsed[eraId] = "trial"; st.relicAt = Object.assign({}, st.relicAt, { [eraId]: nodeId });
+    return r;
+  }
   /* 등불이 다 꺼졌는데 유품이 남아 있으면, 유품이 등불 하나를 켠다 */
   function relicLamp(st, eraId) {
     const r = relicFor(st, eraId);
@@ -253,5 +269,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
+  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
 })();
