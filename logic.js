@@ -26,7 +26,7 @@ const Logic = (() => {
       path: [], deathLog: [], dex: [], rescues: [],
       pendingDeath: null, pendingReal: null, atEnding: false, submitted: false, explore: false,
       lampsLost: 0, doneEvents: [], trialMiss: [],
-      relics: {}, relicUsed: {}, relicAt: {}, asks: {}, keys: [], times: {}, early: false, essayEra: 0, essay: ""
+      relics: {}, relicUsed: {}, relicAt: {}, asks: {}, keys: [], times: {}, practice: "", early: false, essayEra: 0, essay: ""
     };
   }
 
@@ -203,13 +203,28 @@ const Logic = (() => {
     if (friendSid.slice(0, 3) !== String(mySid).slice(0, 3)) return { ok: false, msg: "같은 반 친구의 학번을 넣어 줘." };
     return { ok: true };
   }
-  /* 등불 1개를 켜고, 지금 사건에서 못 본 사료 카드 1장을 연다(곳 순서대로라 늘 같다) */
-  function rescue(st, friendSid, lookNodeId, lookNode) {
+  /* 마지막 등불이 왜 꺼졌나: 갈림길이면 어긋난 죽음, 근거 내기면 틀린 사료. 기록이 없는 옛 저장본은 null */
+  function rescueCause(st, nodeId, node, deaths) {
+    const last = a => a.length ? a[a.length - 1] : null;
+    if (node.trial) { const m = last((st.trialMiss || []).filter(x => x.node === nodeId)); return m ? { type: "trial", card: m.card } : null; }
+    const d = last(st.deathLog.filter(x => x.node === nodeId && deaths[x.id] && deaths[x.id].kind === "slip"));
+    return d ? { type: "slip", death: d.id } : null;
+  }
+  /* 친구가 풀 문제. opts는 { id, t } 또는 { id, card }, 씨앗이 바뀌면 순서가 바뀐다 */
+  function rescueQuiz(cause, node, lookNode, quiz, seedText) {
+    if (!cause) return null;
+    if (cause.type === "trial") return { ok: node.ok[0], opts: shuffled(lookNode.look.spots.map(s => ({ id: s.card, card: s.card })), seedText) };
+    const q = quiz[cause.death];
+    return q ? { ok: "0", opts: shuffled(q.map((t, i) => ({ id: String(i), t })), seedText) } : null;
+  }
+  /* 등불 1개를 켜고, 지금 사건에서 못 본 사료 카드 1장을 연다(want가 있고 아직 못 봤으면 그것, 아니면 곳 순서대로) */
+  function rescue(st, friendSid, lookNodeId, lookNode, want, miss) {
     st.lamps = Math.max(st.lamps, 1);
-    st.rescues.push({ by: friendSid, node: st.node });
+    st.rescues.push({ by: friendSid, node: st.node, miss: miss || 0 });
     let card = null;
     if (lookNode) {
-      const spot = lookNode.look.spots.find(s => !st.cards.includes(s.card));
+      const left = lookNode.look.spots.filter(s => !st.cards.includes(s.card));
+      const spot = left.find(s => s.card === want) || left[0];
       if (spot) {
         st.visited[lookNodeId] = (st.visited[lookNodeId] || []).concat(spot.id);
         st.cards.push(spot.card);
@@ -275,5 +290,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescue, restartEvent, summary, titles, reviewList };
+  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescueCause, rescueQuiz, rescue, restartEvent, summary, titles, reviewList };
 })();

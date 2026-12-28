@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,ASKS};', ctx);
-const { Logic, NODES, DEATHS, EVENTS, ERAS, ASKS } = ctx.X;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,ASKS,QUIZ};', ctx);
+const { Logic, NODES, DEATHS, EVENTS, ERAS, ASKS, QUIZ } = ctx.X;
 const fresh = () => JSON.parse(JSON.stringify(Logic.newState())); // 저장·불러오기를 흉내 낸다
 const reload = st => JSON.parse(JSON.stringify(st));
 let n = 0;
@@ -131,6 +131,28 @@ t('구출: 같은 반 다른 학생만, 등불 1개와 못 본 카드 1장', () 
   const st = fresh(), lk = NODES['1b_look']; st.lamps = 0; st.cards = ['c_liaodong'];
   const c = Logic.rescue(st, '30513', '1b_look', lk);
   assert.strictEqual(st.lamps, 1); assert.ok(c && st.cards.includes(c) && c !== 'c_liaodong'); assert.strictEqual(st.rescues.length, 1);
+});
+t('구출 문제: 모든 어긋난 길·틀린 사료에서 까닭을 찾고 문제가 나온다', () => {
+  forks.forEach(([id, n]) => n.choices.filter(c => !alive(c)).forEach(c => {
+    const st = fresh(); st.lamps = 1; st.node = id;
+    Logic.choose(st, id, n, c.id, DEATHS, DEATHS[c.death].event);
+    const cause = Logic.rescueCause(reload(st), id, n, DEATHS);
+    assert.strictEqual(st.lamps, 0); assert.strictEqual(cause.death, c.death);
+    const q = Logic.rescueQuiz(cause, n, null, QUIZ, 'x');
+    assert.strictEqual(q.opts.length, 3); assert.strictEqual(q.opts.find(o => o.id === q.ok).t, QUIZ[c.death][0]);
+  }));
+  Object.entries(NODES).filter(([, x]) => x.trial).forEach(([id, n0]) => [0, 1, 2].forEach(i => {
+    const n = Logic.askNode(n0, id, ASKS, i), look = NODES[n.rewind];
+    look.look.spots.map(s => s.card).filter(c => !n.ok.includes(c)).forEach(c => {
+      const st = fresh(); st.lamps = 1; st.node = id; st.cards = [c];
+      Logic.trialCard(st, id, n, c);
+      const cause = Logic.rescueCause(reload(st), id, n, DEATHS), q = Logic.rescueQuiz(cause, n, look, QUIZ, 'x');
+      assert.strictEqual(cause.card, c); assert.ok(q.opts.some(o => o.id === n.ok[0])); assert.strictEqual(q.ok, n.ok[0]);
+      assert.strictEqual(Logic.rescue(st, '30513', n.rewind, look, q.ok, 1), q.ok); // 친구가 찾은 사료를 바로 받는다
+      assert.ok(st.cards.includes(n.ok[0])); assert.strictEqual(st.lamps, 1);
+    });
+  }));
+  assert.strictEqual(Logic.rescueCause(fresh(), '1a_fork', NODES['1a_fork'], DEATHS), null);
 });
 t('사건 처음부터: 등불이 3개로 차고, 그 사건 기록만 지워진다', () => {
   const st = fresh(); st.node = '1a_fork'; st.lamps = 0; st.cards = ['c_river', 'c_tired'];
