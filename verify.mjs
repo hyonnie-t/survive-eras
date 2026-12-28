@@ -162,16 +162,19 @@ Object.entries(NODES).forEach(([id, n]) => (n.choices || []).forEach(c => {
 
 // 9-1. 구출 문제: 어긋난 죽음마다 하나, 까닭 3개가 다르고 글자 수 차이가 작다. 맞는 까닭이 늘 제일 길면 티가 난다
 const slipIds = Object.keys(DEATHS).filter(k => DEATHS[k].kind === 'slip');
-let longest = 0;
+let longest = 0, lateOnly = 0;
+const late = t => /에야|서야|뒤의 일|뒤인|뒤에 썼|다음 해|년 뒤|그 뒤에/.test(t);
 slipIds.forEach(k => {
   const q = QUIZ[k];
   if (!q || q.length !== 3 || new Set(q).size !== 3) { err(9, `${k}: 구출 문제가 없거나 까닭이 3개가 아님`); return; }
   const ls = q.map(len);
   if (Math.max(...ls) - Math.min(...ls) > 14) err(9, `${k}: 구출 문제 글자 수 차이 (${ls.join(',')})`);
   if (ls[0] > ls[1] && ls[0] > ls[2]) longest++;
+  if (late(q[0]) && !late(q[1]) && !late(q[2])) { lateOnly++; err(9, `${k}: 맞는 까닭만 «뒤에야» 꼴이라 말투로 찍힘`); }
 });
 Object.keys(QUIZ).forEach(k => { if (!slipIds.includes(k)) err(9, `QUIZ ${k}: 어긋난 죽음이 아님`); });
 if (longest > slipIds.length * 0.6) err(9, `구출 문제: 맞는 까닭이 제일 긴 것이 ${longest}/${slipIds.length}`);
+console.log(`구출 문제: 맞는 까닭이 제일 긴 것 ${longest}/${slipIds.length}, 맞는 까닭만 «뒤에야» 꼴 ${lateOnly}`);
 if (!SOURCES[PRACTICE.src] || PRACTICE.opts.filter(o => o.ok).length !== 1) err(9, '연습 갈림길: 출처나 정답이 어긋남');
 
 // 10. 교과서 원문 대조(경로를 줄 때만)
