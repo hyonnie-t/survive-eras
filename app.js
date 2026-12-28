@@ -520,7 +520,7 @@ function renderNow(n) {
   const slip = n.choices.some(isSlip);
   $("panelNow").hidden = false;
   $("nowYear").textContent = "📅 지금은 " + EVENTS[curEventId()].year;
-  $("nowRule").textContent = slip ? "이때 정말 할 수 있었던 일을 골라. 아직 없는 것, 이미 끝난 일, 사실과 다른 일을 고르면 " + (G.explore ? "어긋난 길이야." : "등불이 꺼져.") : "";
+  $("nowRule").textContent = slip ? "이때 정말 할 수 있었던 일을 골라. " + (n.slipRule || "아직 없는 것, 이미 끝난 일, 사실과 다른 일") + "을 고르면 " + (G.explore ? "어긋난 길이야." : "등불이 꺼져.") : "";
   $("nowLast").hidden = G.explore || G.lamps !== 1 || !slip;
 }
 /* 살아남은 순간: 1.8초 뒤나 누르면 이야기로 이어진다 */
