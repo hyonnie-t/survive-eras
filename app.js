@@ -27,6 +27,7 @@ const Sound = (() => {
     slip: [[247, 0, .16, "square"], [185, .15, .34, "square"]],   // 어긋난 죽음: 낮게 두 번 떨어짐
     memory: [[330, 0, 1.1, "sine"]],                               // 역사 속 죽음: 낮은 종 한 번
     rescue: [[392, 0, .14, "triangle"], [494, .12, .14, "triangle"], [587, .24, .34, "triangle"]], // 등불 다시 켜짐: 오름
+    survive: [[523, 0, .14, "triangle"], [659, .12, .14, "triangle"], [784, .24, .4, "triangle"]], // 갈림길을 건너 살아남음
     pass: [[659, 0, .12, "triangle"], [880, .11, .28, "triangle"]], // 심판 통과
     on: [[523, 0, .18, "sine"]]
   };
@@ -93,7 +94,7 @@ function nextRun() {
 function seed() { return S.sid + "#" + S.run; }
 
 /* ── 화면 전환 ── */
-const SCREENS = ["s0", "s1", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "s6", "sExplore"]; // s5 = 유품
+const SCREENS = ["s0", "s1", "sPrac", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "s6", "sExplore"]; // s5 = 유품
 function show(key) {
   SCREENS.forEach(k => { $(k).hidden = k !== key; });
   $("topbar").hidden = !["s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5"].includes(key);
@@ -109,7 +110,13 @@ function renderTop() {
   $("tbHint").hidden = !Logic.relicFor(G, era.id) || !$("s5").hidden; // 남은 힌트(유품)가 있을 때만. 새로 고르는 화면에서는 숨긴다
   $("tbCardN").textContent = G.cards.length;
   $("tbDexN").textContent = st.dex.length;
+  renderMood();
   renderSound();
+}
+/* 등불이 줄수록 밤이 어두워진다(이야기·죽음 화면만). 실제 피해를 다루는 사건과 자유 탐험에서는 그대로 둔다 */
+function renderMood() {
+  const on = (!$("sPlay").hidden || !$("sDeath").hidden) && !G.explore && !quietEvent();
+  if (on) document.body.dataset.lamps = Math.max(1, Math.min(G.lamps, Logic.LAMPS)); else delete document.body.dataset.lamps;
 }
 function renderSound() {
   const b = $("tbSound"), on = Sound.isOn();
@@ -207,15 +214,36 @@ function makeChar() {
   if ((n.length < 2 || n.length > 8) && !skip()) { $("s1Err").textContent = "이름은 2~8자로 지어 줘."; return; }
   $("s1Err").textContent = "";
   st = Logic.newState(); G = st;
-  st.charName = n || "나그네"; st.mode = S.urlMode;
+  st.charName = n || "나그네"; st.mode = S.urlMode; st.practice = "todo";
   save();
-  enterEra();
+  showPractice();
 }
+/* 연습 갈림길: «그때 할 수 있었던 일을 고른다»를 첫 시대 전에 한 번 겪는다(2026-12-28, 효니 «이해를 잘 못하는 듯») */
+function showPractice() {
+  $("pracNow").textContent = "📅 지금은 " + PRACTICE.now;
+  $("pracQ").textContent = PRACTICE.q;
+  $("pracReply").hidden = true; $("pracNext").hidden = true;
+  const body = $("pracBody"); body.innerHTML = "";
+  PRACTICE.opts.forEach((o, i) => {
+    const b = panelButton(i + 1, o.t, "", () => {
+      $("pracReply").textContent = (o.ok ? "⭕ " : "❌ ") + (o.ok || o.no); $("pracReply").hidden = false;
+      if (!o.ok) { b.classList.add("dead"); b.disabled = true; return; }
+      b.classList.add("picked");
+      body.querySelectorAll(".choice").forEach(x => { x.disabled = true; });
+      $("pracNext").hidden = false; $("pracNext").focus({ preventScroll: true });
+      $("pracNext").scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" });
+    }, "show");
+    body.appendChild(b);
+  });
+  show("sPrac");
+}
+function leavePractice() { st.practice = "done"; save(); enterEra(); }
 /* 이어하기: 죽음 화면·구출을 건너뛸 수 없게 저장된 자리로 돌아간다 */
 function resume() {
   if (st.submitted) { try { S.outText = sessionStorage.getItem(storeKey() + ":out") || ""; } catch (e) { S.outText = ""; } }
   if (st.submitted || st.atEnding) { renderEnding(); show("s6"); return; }
   if (st.pendingDeath) { showDeathScreen(st.pendingDeath); return; }
+  if (st.practice === "todo") { showPractice(); return; }
   enterEra();
 }
 
@@ -296,6 +324,7 @@ function beginEvent(eid) {
 function clearPanel() {
   $("panel").hidden = true;
   $("panelBody").innerHTML = ""; $("panelQ").textContent = ""; $("panelNote").textContent = "";
+  $("panelNow").hidden = true;
   $("panelReply").hidden = true; $("panelNext").hidden = true; $("panelWords").hidden = true;
 }
 /* 지금 노드. 근거 내기는 이 학생이 받은 물음을 끼워서 준다 */
@@ -485,7 +514,35 @@ function showCard(cid) {
 }
 
 /* ── 갈림길 ── */
+function isSlip(c) { return !!c.death && DEATHS[c.death].kind === "slip"; }
+/* 고르는 칸 맨 위에 «지금이 언제인지»와 규칙을 늘 띄운다. 어긋난 길이 없는 갈림길에는 규칙을 안 쓴다 */
+function renderNow(n) {
+  const slip = n.choices.some(isSlip);
+  $("panelNow").hidden = false;
+  $("nowYear").textContent = "📅 지금은 " + EVENTS[curEventId()].year;
+  $("nowRule").textContent = slip ? "이때 정말 할 수 있었던 일을 골라. 아직 없는 것, 이미 끝난 일, 사실과 다른 일을 고르면 " + (G.explore ? "어긋난 길이야." : "등불이 꺼져.") : "";
+  $("nowLast").hidden = G.explore || G.lamps !== 1 || !slip;
+}
+/* 살아남은 순간: 1.8초 뒤나 누르면 이야기로 이어진다 */
+let surviveDone = null, surviveTimer = 0;
+function showSurvive(done) {
+  const eid = curEventId();
+  $("svBg").src = "scenes/" + eid + ".webp";
+  $("svYear").textContent = EVENTS[eid].year.split(" · ")[0];
+  $("svLamps").innerHTML = lampText(G.lamps);
+  surviveDone = done;
+  $("survive").hidden = false;
+  if (!quietEvent()) Sound.play("survive");
+  surviveTimer = setTimeout(closeSurvive, 1800);
+}
+function closeSurvive() {
+  if (!surviveDone) return;
+  clearTimeout(surviveTimer);
+  $("survive").hidden = true;
+  const d = surviveDone; surviveDone = null; d();
+}
 function renderFork(id, n, relicSaid) {
+  renderNow(n);
   $("panelQ").textContent = n.q;
   $("panelNote").textContent = Logic.showWhisper(G, id, n, DEATHS) ? "💭 누군가의 귓속말: " + n.whisper : "";
   const body = $("panelBody"); body.innerHTML = "";
@@ -538,7 +595,8 @@ function pickChoice(id, n, cid) {
   show("sPlay");
   const ch = n.choices.find(c => c.id === cid);
   const opened = ch.need ? [[null, "🔑 «" + CARDS[ch.need].title + "» 사료를 모은 덕분에 열린 길이었다.", _c]] : [];
-  playLines(opened.concat(r.then), () => goNode(r.next));
+  const go = () => playLines(opened.concat(r.then), () => goNode(r.next));
+  if (r.next === "END" && n.choices.some(isSlip) && !G.explore && !quietEvent()) showSurvive(go); else go(); // 사건마다 한 번, 담담한 사건은 빼고
 }
 
 /* ── 어긋난 죽음 ── */
@@ -548,7 +606,7 @@ function showDeathScreen(did) {
   const calm = d.tone === "calm";
   $("deathCard").classList.toggle("calm", calm);
   $("deathIcon").textContent = calm ? "📝" : "💀";
-  $("deathEyebrow").textContent = calm ? "시대와 어긋난 길이었다" : "새로운 죽음이 도감에 남았다";
+  $("deathEyebrow").textContent = "지금은 " + EVENTS[d.event].year.split(" · ")[0] + ", 어긋난 길이었어";
   $("deathTitle").textContent = d.title;
   $("deathWhy").textContent = d.why;
   $("deathPage").textContent = "📖 교과서 " + d.p + "쪽";
@@ -624,14 +682,42 @@ function trialNone(n) {
 }
 
 /* ── 구출 ── */
+/* 두 단계(2026-12-28, 효니 «그냥 대강 학번만 입력하고 넘어가»): ① 내가 까닭을 말로 설명 → ② 친구가 문제를 풀어 맞혀야 등불이 켜진다 */
 function showRescue(id) {
-  const ev = EVENTS[curEventId()], n = NODES[id] || {};
-  $("rescueWhere").textContent = ev.year + " «" + ev.title + "»" + (n.q ? " — " + n.q : "");
-  const dead = (G.dead[id] || []);
-  const ul = $("rescueChoices"); ul.innerHTML = "";
-  (n.choices || []).forEach(c => { if (!dead.includes(c.id) && !(c.need && !G.cards.includes(c.need))) ul.appendChild(el("li", "", c.t)); });
-  $("rescueErr").textContent = ""; $("friendSid").value = "";
+  const ev = EVENTS[curEventId()], n = nodeOf(id), cause = Logic.rescueCause(G, id, n, DEATHS);
+  S.rescue = { id, n, cause, quiz: null, pick: "", miss: 0 };
+  $("rescueWhere").textContent = ev.year + " «" + ev.title + "»";
+  $("rescueMiss").hidden = true;
+  $("friendSid").value = "";
+  const tell = (lead, t, mine, why, p) => { $("rescueLead").textContent = lead; $("rescueMineT").textContent = t; $("rescueMine").textContent = mine; $("rescueWhy").textContent = why; $("rescuePage").textContent = p ? "📖 교과서 " + p + "쪽" : ""; };
+  if (cause && cause.type === "trial") {
+    tell("옆 친구를 불러서 이 물음을 말로 설명해 줘. 친구가 맞는 사료를 찾아내면 등불이 하나 켜져.", "❓ " + n.lines[n.lines.length - 1][1], "네가 낸 사료: 📜 " + CARDS[cause.card].title, "돌아온 말: " + (n.replies[cause.card] || "그 사료로는 설명이 안 돼."), "");
+  } else if (cause) {
+    const d = DEATHS[cause.death], c = n.choices.find(x => x.death === cause.death);
+    tell("옆 친구를 불러서 왜 어긋난 길이었는지 네 말로 설명해 줘. 친구가 문제를 맞히면 등불이 하나 켜져.", "네가 고른 길", c.t, d.why, d.p);
+  } else tell("옆 친구를 불러서 이 갈림길을 말로 설명해 줘.", "지금 갈림길", n.q || "", "", "");
+  rescueStep(false);
   show("sRescue");
+}
+function rescueStep(ask) { $("rescueTell").hidden = ask; $("rescueAsk").hidden = !ask; window.scrollTo(0, 0); }
+function showRescueAsk() {
+  const r = S.rescue, lk = findLook(curEventId());
+  r.pick = "";
+  r.quiz = Logic.rescueQuiz(r.cause, r.n, lk && lk.node, QUIZ, S.sid + r.id + "#" + r.miss + "#" + G.rescues.length);
+  $("rescueErr").textContent = "";
+  $("rescueQ").textContent = !r.quiz ? "" : r.cause.type === "trial"
+    ? "❓ " + r.n.lines[r.n.lines.length - 1][1] + " — 답이 되는 사료는 어느 것일까?"
+    : EVENTS[curEventId()].year.split(" · ")[0] + ", «" + r.n.choices.find(x => x.death === r.cause.death).t + "» — 왜 어긋난 길이었을까?";
+  const box = $("rescueOpts"); box.innerHTML = "";
+  (r.quiz ? r.quiz.opts : []).forEach((o, i) => {
+    const b = panelButton(i + 1, o.card ? "📜 " + CARDS[o.card].title : o.t, o.card ? CARDS[o.card].text : "", () => {
+      r.pick = o.id; $("rescueErr").textContent = "";
+      box.querySelectorAll(".choice").forEach(x => { x.classList.toggle("picked", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    }, "show");
+    b.setAttribute("aria-pressed", "false");
+    box.appendChild(b);
+  });
+  rescueStep(true);
 }
 function findLook(eid) {
   const prefix = EVENTS[eid].start.split("_")[0] + "_";
@@ -639,11 +725,19 @@ function findLook(eid) {
   return id ? { id, node: NODES[id] } : null;
 }
 function doRescue() {
-  const f = $("friendSid").value.trim();
+  const f = $("friendSid").value.trim(), r = S.rescue;
+  if (r.quiz && !r.pick) { $("rescueErr").textContent = "답을 하나 골라 줘."; return; }
   const c = skip() ? { ok: true } : Logic.rescueCheck(S.sid, f);
   if (!c.ok) { $("rescueErr").textContent = c.msg; return; }
+  if (r.quiz && r.pick !== r.quiz.ok) { // 어느 것이 맞는지는 말하지 않고, 설명부터 다시
+    r.miss += 1;
+    $("rescueMiss").hidden = false;
+    $("rescueMiss").textContent = "친구가 고른 답은 맞는 답이 아니었어. 아래를 다시 읽고 " + (r.miss > 1 ? "교과서도 같이 펴 놓고 " : "") + "한 번 더 설명해 줘.";
+    rescueStep(false);
+    return;
+  }
   const lk = findLook(curEventId());
-  const card = Logic.rescue(G, f, lk && lk.id, lk && lk.node);
+  const card = Logic.rescue(G, f, lk && lk.id, lk && lk.node, r.quiz && r.cause.type === "trial" ? r.quiz.ok : "", r.miss);
   save();
   beginEvent(curEventId());
   if (card) showCard(card);
@@ -1037,6 +1131,7 @@ function openDex() {
 /* ── 조작: 터치(이야기 칸 누르기)·스페이스·엔터·숫자키 ── */
 function onKey(e) {
   if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
+  if (surviveDone) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); closeSurvive(); } return; }
   if (!$("sheet").hidden) { if (e.key === "Escape") $("sheet").hidden = true; return; }
   if (!$("sPlay").hidden && (e.key === " " || e.key === "Enter") && (S.playing || S.typing)) { e.preventDefault(); nextLine(); return; }
   if (!$("sPlay").hidden && !$("panel").hidden && !S.playing && /^[1-6]$/.test(e.key)) {
@@ -1075,6 +1170,10 @@ function init() {
   $("stage").addEventListener("click", onStageTap);
   $("deathNext").addEventListener("click", leaveDeath);
   $("memNext").addEventListener("click", leaveMemory);
+  $("pracNext").addEventListener("click", leavePractice);
+  $("survive").addEventListener("click", closeSurvive);
+  $("rescueGo").addEventListener("click", showRescueAsk);
+  $("rescueBack").addEventListener("click", () => rescueStep(false));
   $("rescueBtn").addEventListener("click", doRescue);
   $("restartBtn").addEventListener("click", doRestart);
   $("realNext").addEventListener("click", leaveReal);

@@ -130,8 +130,40 @@ textarea{line-height:1.6;resize:vertical}
 .past .line{margin-bottom:var(--space-2)}
 .next-btn{display:block;margin:var(--space-2) 0 0 auto;background:none;border:0;color:var(--moss);font-weight:700;cursor:pointer;padding:var(--space-2);min-height:44px}
 
+/* 지금이 언제인지: 고르는 칸 맨 위에 늘 */
+.now-box{border-left:4px solid var(--lamp);background:var(--night-2);color:var(--night-ink);border-radius:var(--r1);padding:var(--space-2) var(--space-3);margin-bottom:var(--space-3);font-size:16px}
+.now-box b,.now-box span{display:block}
+.now-box b{font:400 22px/1.4 var(--title);color:var(--lamp)}
+.now-box .now-last{font-weight:700;color:var(--lamp);margin-top:var(--space-1)}
+.on-night-q{color:var(--night-ink)}
+#sPrac .btn{margin-top:var(--space-3)}
+
+/* 등불이 줄수록 어두워지는 밤. 글 칸 위에는 아무것도 덮지 않는다 */
+body{transition:background-color .6s ease-out}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 90% 70% at 50% 0,#ff9d5c52,transparent 75%);opacity:0;transition:opacity .6s ease-out}
+.scene-bg{transition:filter .6s ease-out}
+.stage{transition:background-color .6s ease-out}
+body[data-lamps="3"]::before{opacity:1}
+body[data-lamps="2"]::before{opacity:.5}
+body[data-lamps="2"]{background-color:#101a13}
+body[data-lamps="2"] .scene-bg{filter:brightness(.78)}
+body[data-lamps="2"] .stage{background:#f3efdf}
+body[data-lamps="1"]{background-color:#070b08}
+body[data-lamps="1"] .scene-bg{filter:brightness(.5) saturate(.7)}
+body[data-lamps="1"] .stage{background:#e8e1cc}
+body[data-lamps="1"] .tb-lamps{animation:flicker 2.4s ease-in-out infinite}
+@keyframes flicker{0%,100%{opacity:1}45%{opacity:.7}55%{opacity:.95}70%{opacity:.6}}
+
+/* 살아남음 */
+.survive{position:fixed;inset:0;z-index:30;background:var(--night);color:var(--night-ink);display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;animation:fade .24s ease-out}
+.survive img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.32)}
+.sv-in{position:relative;padding:var(--space-4);animation:rise .4s ease-out}
+.sv-year{font-size:22px;font-weight:700;margin:0}
+.sv-t{font:400 52px/1.3 var(--title);color:var(--lamp);margin:0 0 var(--space-2)}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
 /* 고르는 칸 */
-.panel{color:var(--night-ink);padding-bottom:var(--space-2)}
+.panel{color:var(--night-ink);padding-bottom:var(--space-2);scroll-margin-top:72px}
 .panel-q{font-size:21px;font-weight:700;line-height:1.4;margin:0 0 var(--space-2)}
 .choices{display:flex;flex-direction:column;gap:var(--space-2)}
 .choice{display:flex;gap:var(--space-2);align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:var(--r2);background:var(--page);padding:var(--space-3);line-height:1.5;color:var(--ink);cursor:pointer;min-height:56px;width:100%;
@@ -191,6 +223,7 @@ textarea{line-height:1.6;resize:vertical}
 
 /* 구출·실제 역사 */
 .rescue-where{font-weight:700;margin-top:var(--space-3)}
+#rescueMiss{margin-bottom:var(--space-3)}
 .real-mine{background:var(--wash);border-radius:var(--r1);padding:var(--space-3);margin:var(--space-2) 0 var(--space-4)}
 .real-mine-t{display:block;margin-bottom:var(--space-1)}
 .real-line{opacity:0;transform:translateY(8px);transition:opacity .24s ease-out,transform .24s ease-out}
@@ -264,5 +297,6 @@ textarea{line-height:1.6;resize:vertical}
 @media (prefers-reduced-motion:reduce){
   .choice,.real-line,.review,.btn,.scene-who{transition:none}
   .choice,.real-line,.review{opacity:1;transform:none}
-  .death,.scene-who.in,.tb-lamps.relit,.spot-in{animation:none}
+  .death,.scene-who.in,.tb-lamps.relit,.spot-in,.survive,.sv-in,body[data-lamps="1"] .tb-lamps{animation:none}
+  body,body::before,.scene-bg,.stage{transition:none}
 }

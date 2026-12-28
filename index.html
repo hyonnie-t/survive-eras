@@ -13,7 +13,7 @@
 <meta property="og:image:height" content="671">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/Tenada.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div id="previewBar" class="preview-bar" hidden>미리보기 모드 — 저장되지 않아. 활동을 다 안 해도 넘어갈 수 있어.</div>
@@ -68,13 +68,25 @@
       <label for="charName">주인공 이름 (2~8자)</label>
       <input id="charName" maxlength="8" autocomplete="off">
       <dl class="rule-box">
-        <div><dt>🏮 등불</dt><dd>시대마다 3개. 시대와 어긋난 길을 고르면 하나 꺼지고 그 갈림길로 돌아와.</dd></div>
+        <div><dt>🏮 등불</dt><dd>시대마다 3개. 그 시대에 할 수 없는 일을 고르면 하나 꺼지고 그 갈림길로 돌아와.</dd></div>
         <div><dt>📜 사료</dt><dd>둘러보면 모여. 물음에 근거로 내면 돼. 맞는 게 없으면 한 곳 더 둘러볼 수 있어.</dd></div>
         <div><dt>🎁 유품</dt><dd>시대가 끝날 때 사료 하나를 가져가. 다음 시대에서 쓸 힌트 1개가 돼.</dd></div>
-        <div><dt>🛟 구출</dt><dd>등불이 다 꺼지면 옆 친구를 불러.</dd></div>
+        <div><dt>🛟 구출</dt><dd>등불이 다 꺼지면 친구에게 왜 틀렸는지 설명해 줘. 친구가 문제를 맞히면 다시 켜져.</dd></div>
       </dl>
       <p id="s1Err" class="err" role="alert"></p>
       <button id="s1Next" class="btn wide" type="button">첫 번째 생 시작하기</button>
+    </div>
+  </section>
+
+  <!-- 연습 갈림길: 규칙을 몸으로 한 번 -->
+  <section id="sPrac" class="screen" hidden>
+    <div class="narrow">
+      <p class="eyebrow on-night">연습 갈림길 · 등불은 안 꺼져</p>
+      <div class="now-box"><b id="pracNow"></b><span>이때 정말 할 수 있었던 일을 골라 봐.</span></div>
+      <p id="pracQ" class="panel-q on-night-q"></p>
+      <div id="pracBody" class="choices"></div>
+      <p id="pracReply" class="reply" role="status" hidden></p>
+      <button id="pracNext" class="btn wide" type="button" hidden>알겠어. 첫 번째 생으로 가기</button>
     </div>
   </section>
 
@@ -114,6 +126,7 @@
         <button id="nextBtn" class="next-btn" type="button" hidden>눌러서 계속 ▼</button>
       </div>
       <div id="panel" class="panel" hidden>
+        <div id="panelNow" class="now-box" hidden><b id="nowYear"></b><span id="nowRule"></span><span id="nowLast" class="now-last" hidden>🏮 마지막 등불이야. 천천히 살펴보고 골라.</span></div>
         <p id="panelQ" class="panel-q"></p>
         <p id="panelNote" class="note on-night"></p>
         <div id="panelBody" class="choices"></div>
@@ -151,15 +164,32 @@
   <!-- 구출 -->
   <section id="sRescue" class="screen" hidden>
     <div class="card rescue-card narrow">
-      <h2>🛟 등불이 모두 꺼졌어</h2>
-      <p>옆 친구를 불러 줘. 친구가 모은 사료를 보여 주면서 이 갈림길을 말로 설명해 주는 거야.</p>
-      <p class="rescue-where" id="rescueWhere"></p>
-      <ul class="path-list" id="rescueChoices"></ul>
-      <label for="friendSid">설명을 들었으면, 친구가 자기 학번을 넣어 줘</label>
-      <input id="friendSid" inputmode="numeric" maxlength="5" autocomplete="off">
-      <p id="rescueErr" class="err" role="alert"></p>
-      <button id="rescueBtn" class="btn wide" type="button">등불 다시 켜기</button>
-      <button id="restartBtn" class="btn ghost wide" type="button">혼자 할래 — 이 사건을 처음부터 다시</button>
+      <!-- ① 나: 까닭을 읽고 친구에게 말로 설명한다 -->
+      <div id="rescueTell">
+        <h2>🛟 등불이 모두 꺼졌어</h2>
+        <p id="rescueMiss" class="reply" role="status" hidden></p>
+        <p id="rescueLead"></p>
+        <p class="rescue-where" id="rescueWhere"></p>
+        <div class="real-mine">
+          <b class="real-mine-t" id="rescueMineT"></b>
+          <p id="rescueMine"></p>
+          <p id="rescueWhy"></p>
+          <span id="rescuePage" class="got-p"></span>
+        </div>
+        <button id="rescueGo" class="btn wide" type="button">설명했어. 친구에게 화면 넘기기</button>
+        <button id="restartBtn" class="btn ghost wide" type="button">혼자 할래 — 이 사건을 처음부터 다시</button>
+      </div>
+      <!-- ② 친구: 설명을 들은 대로 문제를 푼다 -->
+      <div id="rescueAsk" hidden>
+        <h2>🏮 이제 친구가 풀 차례야</h2>
+        <p class="rescue-where" id="rescueQ"></p>
+        <div id="rescueOpts" class="choices"></div>
+        <label for="friendSid">문제를 푼 친구의 학번</label>
+        <input id="friendSid" inputmode="numeric" maxlength="5" autocomplete="off">
+        <p id="rescueErr" class="err" role="alert"></p>
+        <button id="rescueBtn" class="btn wide" type="button">이 답으로 등불 켜기</button>
+        <button id="rescueBack" class="link-btn" type="button">설명을 한 번 더 듣기</button>
+      </div>
     </div>
   </section>
 
@@ -278,6 +308,16 @@
   </section>
 </main>
 
+<!-- 살아남음: 갈림길을 건넌 순간 잠깐. 누르면 바로 넘어간다 -->
+<div id="survive" class="survive" role="status" hidden>
+  <img id="svBg" alt="" decoding="async">
+  <div class="sv-in">
+    <p id="svYear" class="sv-year"></p>
+    <p class="sv-t">살아남았다</p>
+    <p id="svLamps" class="lamps-big"></p>
+  </div>
+</div>
+
 <!-- 모은 사료·도감·확인 -->
 <div id="sheet" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-box">
@@ -288,8 +328,8 @@
 
 <script src="focus_guard.js"></script>
 <script src="glossary.js"></script>
-<script src="data.js?v=11"></script>
-<script src="logic.js?v=12"></script>
-<script src="app.js?v=15"></script>
+<script src="data.js?v=12"></script>
+<script src="logic.js?v=13"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

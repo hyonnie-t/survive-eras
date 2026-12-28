@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n;globalThis.D={SOURCES,SPEAKERS,CARDS,DEATHS,EVENTS,NODES,ERAS,GLOSSARY,ASKS};', ctx);
-const { SOURCES, SPEAKERS, CARDS, DEATHS, EVENTS, NODES, ERAS, GLOSSARY, ASKS } = ctx.D;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n;globalThis.D={SOURCES,SPEAKERS,CARDS,DEATHS,EVENTS,NODES,ERAS,GLOSSARY,ASKS,QUIZ,PRACTICE};', ctx);
+const { SOURCES, SPEAKERS, CARDS, DEATHS, EVENTS, NODES, ERAS, GLOSSARY, ASKS, QUIZ, PRACTICE } = ctx.D;
 
 const errs = [];
 const err = (no, m) => errs.push(`[${no}] ${m}`);
@@ -159,6 +159,20 @@ const start = Object.fromEntries(Object.entries(EVENTS).map(([k, e]) => [e.start
 Object.entries(NODES).forEach(([id, n]) => (n.choices || []).forEach(c => {
   if (c.death && DEATHS[c.death].event !== start[id.split('_')[0]]) err(9, `${id}: 죽음 ${c.death}의 사건이 다름`);
 }));
+
+// 9-1. 구출 문제: 어긋난 죽음마다 하나, 까닭 3개가 다르고 글자 수 차이가 작다. 맞는 까닭이 늘 제일 길면 티가 난다
+const slipIds = Object.keys(DEATHS).filter(k => DEATHS[k].kind === 'slip');
+let longest = 0;
+slipIds.forEach(k => {
+  const q = QUIZ[k];
+  if (!q || q.length !== 3 || new Set(q).size !== 3) { err(9, `${k}: 구출 문제가 없거나 까닭이 3개가 아님`); return; }
+  const ls = q.map(len);
+  if (Math.max(...ls) - Math.min(...ls) > 14) err(9, `${k}: 구출 문제 글자 수 차이 (${ls.join(',')})`);
+  if (ls[0] > ls[1] && ls[0] > ls[2]) longest++;
+});
+Object.keys(QUIZ).forEach(k => { if (!slipIds.includes(k)) err(9, `QUIZ ${k}: 어긋난 죽음이 아님`); });
+if (longest > slipIds.length * 0.6) err(9, `구출 문제: 맞는 까닭이 제일 긴 것이 ${longest}/${slipIds.length}`);
+if (!SOURCES[PRACTICE.src] || PRACTICE.opts.filter(o => o.ok).length !== 1) err(9, '연습 갈림길: 출처나 정답이 어긋남');
 
 // 10. 교과서 원문 대조(경로를 줄 때만)
 const book = process.argv[2];
