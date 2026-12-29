@@ -276,12 +276,12 @@ function enterEra() {
   show("s2");
 }
 /* 시간이 모자랄 때: 건넌 시대까지만 가지고 마무리로 간다. 제출 전이면 돌아와 이어 갈 수 있다 */
-function askFinish() {
+function askFinish(go) {
   openSheet("여기까지 하고 마무리할까?", b => {
-    b.appendChild(el("p", "", "건넌 시대 " + st.eraIdx + "개로 마무리해. 제출하기 전이면 다시 돌아와서 이어 갈 수 있어."));
+    b.appendChild(el("p", "", "건넌 시대 " + crossedEras().length + "개로 마무리해. 제출하기 전이면 다시 돌아와서 이어 갈 수 있어."));
     const row = el("div", "row");
     const yes = el("button", "btn", "마무리하러 가기"); yes.type = "button"; yes.id = "finishYes";
-    yes.addEventListener("click", () => { $("sheet").hidden = true; st.early = true; goEnding(); });
+    yes.addEventListener("click", () => { $("sheet").hidden = true; if (go) { go(); return; } st.early = true; goEnding(); });
     const no = el("button", "btn ghost", "계속 건너기"); no.type = "button";
     no.addEventListener("click", () => { $("sheet").hidden = true; });
     row.appendChild(yes); row.appendChild(no); b.appendChild(row);
@@ -470,6 +470,7 @@ function runStep() {
   if (step.relic) { renderRelic(); show("s5"); return; }
   if (!G.node || (G.node !== "END" && !NODES[G.node])) { G.node = EVENTS[step].start; G.pendingDeath = null; save(); } // 재배포로 자리가 없어져도 막히지 않게
   if (!st.times[curEra().id]) { st.times[curEra().id] = { s: Date.now() }; save(); }
+  if (!st.times["e" + step]) { st.times["e" + step] = { s: Date.now() }; save(); } // 사건마다도 잰다(e3B처럼). 시대 도중에 마무리해도 남는다
   beginEvent(step);
   goNode(G.node);
 }
@@ -809,7 +810,7 @@ function leaveMemory() { G.pendingDeath = null; save(); goNode(G.node); }
 /* ── 심판 ── */
 function renderTrial(id, n, hintSaid) {
   $("panelQ").textContent = "❓ " + n.lines[n.lines.length - 1][1]; // 물음을 고르는 칸 바로 위에(앞 글 속에 묻히지 않게, 2026-12-24)
-  $("panelNote").textContent = "답이 되는 사료를 하나 골라 줘. 틀리면 등불이 하나 꺼져.";
+  $("panelNote").textContent = "답이 되는 사료를 하나 골라 줘." + (G.explore ? " 틀려도 괜찮아." : " 틀리면 등불이 하나 꺼져.");
   const body = $("panelBody"); body.innerHTML = "";
   const look = NODES[n.rewind].look.spots.map(s => s.card);
   const mine = Logic.shuffled(look.filter(c => G.cards.includes(c)), S.sid + id);
@@ -842,7 +843,7 @@ function trialPick(id, n, cid) {
   const r = Logic.trialCard(G, id, n, cid);
   if (r.type === "blocked") return;
   save();
-  if (r.type === "ask") { clearPanel(); renderTop(); playLines([[null, r.reply, _c], [null, "등불이 하나 꺼졌다.", _c]], () => goNode(id, true)); return; }
+  if (r.type === "ask") { clearPanel(); renderTop(); playLines([[null, r.reply, _c]].concat(G.explore ? [] : [[null, "등불이 하나 꺼졌다.", _c]]), () => goNode(id, true)); return; }
   clearPanel();
   if (!quietEvent()) Sound.play("pass");
   playLines(n.pass, () => goNode(r.next));
@@ -942,6 +943,7 @@ function showReal() {
   $("realPage").textContent = "📖 교과서 " + ev.real.p + "쪽";
   $("realGuess").hidden = false;
   $("realShown").hidden = true;
+  $("realFinish").hidden = G.explore || st.eraIdx < 2; // 2차시(세 번째 시대부터)에는 사건이 끝날 때마다 마무리로 갈 수 있다
   show("sReal");
   if (skip()) openReal(); // 미리보기는 바로 펼친다
 }
@@ -952,11 +954,13 @@ function openReal() {
   document.querySelectorAll("#realBody .real-line").forEach((p, i) => setTimeout(() => p.classList.add("show"), noMotion() ? 0 : 80 + i * 160));
   if (window.innerWidth < 900) $("realShown").scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" });
 }
-function leaveReal() {
+function leaveReal(finish) {
   const done = curEventId();
   if (!st.doneEvents.includes(done)) st.doneEvents.push(done);
   if (G.explore) { exitExploreRun(); return; }
+  const tm = st.times["e" + done]; if (tm && !tm.e) tm.e = Date.now();
   st.stepIdx += 1; st.node = null; save();
+  if (finish === true) { st.early = true; goEnding(); return; }
   runStep();
 }
 
@@ -1162,7 +1166,7 @@ async function submitAll() {
   renderPadlet();
   $("outMsg").textContent = S.preview ? "미리보기라 저장하지 않았어." : (copied ? "제출했고 글도 복사했어!" : "제출했어! 복사가 안 됐으니 «다시 복사»를 눌러 줘.");
 }
-/* 시대마다 걸린 분(길이를 맞출 때 보려고 남긴다). 차시가 끼면 길게 잡히니 90분 넘는 값은 뺀다 */
+/* 시대마다, 사건마다(e로 시작하는 칸) 걸린 분(길이를 맞출 때 보려고 남긴다). 차시가 끼면 길게 잡히니 90분 넘는 값은 뺀다 */
 function eraMinutes() {
   const out = {};
   Object.entries(st.times).forEach(([id, t]) => { if (t.s && t.e && t.e - t.s < 90 * 60000) out[id] = Math.round((t.e - t.s) / 6000) / 10; });
@@ -1381,7 +1385,7 @@ function init() {
   $("unOther").addEventListener("click", () => { unfairAt = null; renderUnfair(); window.scrollTo(0, 0); });
   $("unBack").addEventListener("click", enterEra);
   $("unBack2").addEventListener("click", enterEra);
-  $("eraFinish").addEventListener("click", askFinish);
+  $("eraFinish").addEventListener("click", () => askFinish());
   $("keepGoing").addEventListener("click", keepGoing);
   $("orderCheck").addEventListener("click", checkOrder);
   $("orderNext").addEventListener("click", nextOrder);
@@ -1399,7 +1403,8 @@ function init() {
   $("rescueBack").addEventListener("click", () => rescueStep(false));
   $("rescueBtn").addEventListener("click", doRescue);
   $("restartBtn").addEventListener("click", doRestart);
-  $("realNext").addEventListener("click", leaveReal);
+  $("realNext").addEventListener("click", () => leaveReal());
+  $("realFinish").addEventListener("click", () => askFinish(() => leaveReal(true)));
   $("realOpen").addEventListener("click", openReal);
   $("tbSound").addEventListener("click", () => { Sound.toggle(); renderSound(); });
   $("esHintBtn").addEventListener("click", () => { $("esHint").hidden = !$("esHint").hidden; });
