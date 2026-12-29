@@ -355,7 +355,7 @@ function renderOrder(focusId) {
   $("orderCheck").textContent = left.length ? "카드 " + left.length + "장이 남았어" : "이 순서가 맞는지 보기";
   $("orderNext").hidden = !right;
   $("orderNext").textContent = more ? "카드 더 받기" : orderTest ? "목록으로 돌아가기" : orderNo === 2 ? "마지막 글 쓰러 가기" : "다음으로";
-  $("orderSkip").hidden = right || !(orderTest || st.early); // 시간이 모자라 일찍 마무리하는 학생
+  $("orderSkip").hidden = right || !(orderTest || st.early || S.preview); // 시간이 모자라 일찍 마무리하는 학생
   $("orderSkip").textContent = orderTest ? "목록으로 돌아가기" : "시간이 없으면 건너뛰기";
   $("orderWhy").hidden = !orderWhy;
   if (orderWhy) {
