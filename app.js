@@ -695,7 +695,7 @@ function isSlip(c) { return !!c.death && DEATHS[c.death].kind === "slip"; }
 function renderNow(n) {
   const slip = n.choices.some(isSlip);
   $("panelNow").hidden = false;
-  $("nowYear").textContent = "📅 지금은 " + EVENTS[curEventId()].year;
+  $("nowYear").textContent = "📅 지금은 " + (n.now || EVENTS[curEventId()].year);
   $("nowRule").textContent = slip ? "이때 정말 할 수 있었던 일을 골라. " + (n.slipRule || "아직 없는 것, 이미 끝난 일, 사실과 다른 일") + "을 고르면 " + (G.explore ? "어긋난 길이야." : "등불이 꺼져.") : "";
   $("nowLast").hidden = G.explore || G.lamps !== 1 || !slip;
 }
@@ -782,7 +782,7 @@ function showDeathScreen(did) {
   const calm = d.tone === "calm";
   $("deathCard").classList.toggle("calm", calm);
   $("deathIcon").textContent = calm ? "📝" : "💀";
-  $("deathEyebrow").textContent = "지금은 " + EVENTS[d.event].year.split(" · ")[0] + ", 어긋난 길이었어";
+  $("deathEyebrow").textContent = "지금은 " + ((nodeOf(G.node) || {}).now || EVENTS[d.event].year).split(" · ")[0] + ", 어긋난 길이었어";
   $("deathTitle").textContent = d.title;
   $("deathWhy").textContent = d.why;
   $("deathPage").textContent = "📖 교과서 " + d.p + "쪽";
