@@ -69,7 +69,12 @@ Object.keys(NODES).forEach(id => { if (!seen.has(id)) err(2, `닿지 않는 노�
 
 // 3. 시대 진행표: 모든 사건이 한 번씩, 공통 2개, 끝에 유품 1번, 글쓰기 질문 1개
 const inFlow = ERAS.flatMap(e => e.flow.filter(f => typeof f === 'string'));
-Object.keys(EVENTS).forEach(e => { if (inFlow.filter(x => x === e).length !== 1) err(3, `사건 ${e}가 진행표에 ${inFlow.filter(x => x === e).length}번`); });
+const extras = Object.keys(EVENTS).filter(e => EVENTS[e].extra);
+extras.forEach(e => {
+  if (inFlow.includes(e) || EVENTS[e].era !== 0 || ![1, 2].includes(EVENTS[e].extra)) err(3, `덤 사건 ${e}: 진행표에 있거나 era·extra가 틀림`);
+  if (!fs.existsSync(path.join(dir, 'scenes', e + '.webp'))) err(3, `덤 사건 ${e}: 배경 그림 없음`);
+});
+Object.keys(EVENTS).filter(e => !extras.includes(e)).forEach(e => { if (inFlow.filter(x => x === e).length !== 1) err(3, `사건 ${e}가 진행표에 ${inFlow.filter(x => x === e).length}번`); });
 ERAS.forEach(e => {
   if (e.flow.filter(f => f.relic).length !== 1 || !e.flow[e.flow.length - 1].relic) err(3, `시대 ${e.id}: 끝에 유품 1번이 아님`);
   if (!e.relicQ || !e.essay || !e.essay.q || e.essay.opts.length < 2 || !e.essay.hint || !e.essay.pages) err(3, `시대 ${e.id}: 유품 안내나 글쓰기 질문이 빔`);
@@ -172,7 +177,7 @@ Object.entries(NODES).forEach(([id, n]) => (n.choices || []).forEach(c => {
 }));
 
 // 9-1. 구출 문제: 어긋난 죽음마다 하나, 까닭 3개가 다르고 글자 수 차이가 작다. 맞는 까닭이 늘 제일 길면 티가 난다
-const slipIds = Object.keys(DEATHS).filter(k => DEATHS[k].kind === 'slip');
+const slipIds = Object.keys(DEATHS).filter(k => DEATHS[k].kind === 'slip' && DEATHS[k].era); // 덤 사건에는 구출이 없다
 let longest = 0, lateOnly = 0;
 const late = t => /에야|서야|뒤의 일|뒤인|뒤에 썼|다음 해|년 뒤|그 뒤에/.test(t);
 slipIds.forEach(k => {

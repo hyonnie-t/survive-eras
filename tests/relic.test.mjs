@@ -39,7 +39,7 @@ t('유품: 바로 다음 시대에서만, 한 번만 쓴다. 등불과 도감은
   assert.strictEqual(Logic.relicFor(st, 2), null); assert.strictEqual(Logic.relicPath(st, 2, '2b_fork2', NODES['2b_fork2'], DEATHS), null);
   st.lamps = 0; assert.strictEqual(Logic.relicLamp(st, 2), null); assert.strictEqual(st.lamps, 0);
 });
-t('힌트: 근거 내기 물음 48개 모두에서 맞는 사료는 안 지우고, 한 번만 쓴다', () => {
+t('힌트: 근거 내기 물음 60개 모두에서 맞는 사료는 안 지우고, 한 번만 쓴다', () => {
   let count = 0;
   Object.entries(NODES).filter(([, x]) => x.ok).forEach(([id, base]) => [0, 1, 2].forEach(i => {
     count++;
@@ -57,7 +57,7 @@ t('힌트: 근거 내기 물음 48개 모두에서 맞는 사료는 안 지우�
     st = ready([good, bad[0]]); st.dead[id] = [bad[0]];
     assert.strictEqual(Logic.relicTrial(st, era, id, q, look).type, 'sure');
   }));
-  assert.strictEqual(count, 48);
+  assert.strictEqual(count, 60); // 사건 20개(덤 4개 포함) × 3
 });
 t('힌트: 근거 내기에서 쓴 것도 사건 처음부터 하면 돌려받고, 새로고침해도 한 번뿐이다', () => {
   let st = fresh(); Logic.leaveRelic(st, 1, 'c_hut', '');
@@ -87,8 +87,8 @@ t('귓속말: 등불이 하나 남으면 어긋난 길이 있는 모든 갈림�
     st.lamps = 1; assert.strictEqual(Logic.showWhisper(st, id, f, DEATHS), true, id);
   });
 });
-t('담담한 화면: 실제 피해를 다룬 다섯 사건의 어긋난 길에만', () => {
-  Object.entries(DEATHS).forEach(([k, d]) => assert.strictEqual(d.tone === 'calm', d.kind === 'slip' && ['3B', '4A', '4B', '4C', '4D'].includes(d.event), k));
+t('담담한 화면: 실제 피해를 다룬 다섯 사건과 덤 X4(5·10 총선거)의 어긋난 길에만', () => {
+  Object.entries(DEATHS).forEach(([k, d]) => assert.strictEqual(d.tone === 'calm', d.kind === 'slip' && ['3B', '4A', '4B', '4C', '4D', 'X4'].includes(d.event), k));
 });
 t('담담한 사건에서는 어떤 효과음도 나지 않는다(화면 코드의 모든 재생이 검사를 거친다)', () => {
   const plays = fs.readFileSync(path.join(dir, 'app.js'), 'utf8').split('\n').filter(l => l.includes('Sound.play('));

@@ -133,7 +133,7 @@ t('구출: 같은 반 다른 학생만, 등불 1개와 못 본 카드 1장', () 
   assert.strictEqual(st.lamps, 1); assert.ok(c && st.cards.includes(c) && c !== 'c_liaodong'); assert.strictEqual(st.rescues.length, 1);
 });
 t('구출 문제: 모든 어긋난 길·틀린 사료에서 까닭을 찾고 문제가 나온다', () => {
-  forks.forEach(([id, n]) => n.choices.filter(c => !alive(c)).forEach(c => {
+  forks.filter(([k]) => !/^x/.test(k)).forEach(([id, n]) => n.choices.filter(c => !alive(c)).forEach(c => { // 덤 사건에는 구출이 없다
     const st = fresh(); st.lamps = 1; st.node = id;
     Logic.choose(st, id, n, c.id, DEATHS, DEATHS[c.death].event);
     const cause = Logic.rescueCause(reload(st), id, n, DEATHS);
@@ -309,6 +309,14 @@ t('억울한 죽음: 겪은 것만 한 번씩, 담담한 죽음은 빼고, 안 �
   st.path = [{ node: a.id }, { node: calm.id }]; let u = plain(Logic.unfairList(st, DEATHS, NODES)); assert.strictEqual(u.length, 1); assert.strictEqual(u[0].kind, 'close');
   st.deathLog = [{ id: calm.did, node: calm.id }, { id: a.did, node: a.id }, { id: a.did, node: a.id }];
   u = plain(Logic.unfairList(st, DEATHS, NODES)); assert.deepStrictEqual(u, [{ kind: 'death', node: a.id, death: a.did }]);
+});
+t('덤 사건: 도감 숫자·칭호에 안 들고, 연표에도 안 나온다', () => {
+  const xs = Object.keys(EVENTS).filter(e => EVENTS[e].extra); assert.deepStrictEqual(plain(xs), ['X1', 'X2', 'X3', 'X4']);
+  const st = fresh(), x = Object.keys(DEATHS).filter(k => !DEATHS[k].era); assert.strictEqual(x.length, 16);
+  st.dex = x.slice(); const s = Logic.summary(st, ERAS, DEATHS); assert.strictEqual(s.dex, 0); assert.strictEqual(s.dexTotal, Object.keys(DEATHS).length - x.length);
+  assert.ok(!Logic.titles(st, DEATHS).includes('어긋난 죽음을 모두 본 사람'));
+  st.dex = Object.keys(DEATHS).filter(k => DEATHS[k].kind === 'slip' && DEATHS[k].era); assert.ok(Logic.titles(st, DEATHS).includes('어긋난 죽음을 모두 본 사람'));
+  [1, 2].forEach(n => assert.ok(!Logic.newOrder(xs, ORDERS[n]).sets.length));
 });
 t('담담한 사건이 섞인 연표에서는 소리를 내지 않는다', () => {
   assert.ok(fs.readFileSync(path.join(dir, 'app.js'), 'utf8').includes('if (!quietOrder()) Sound.play('));

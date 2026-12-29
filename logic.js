@@ -297,8 +297,8 @@ const Logic = (() => {
 
   /* 제출 요약 */
   function summary(st, eras, deaths) {
-    const total = Object.keys(deaths).length;
-    return { crossed: st.path.length, lampsLost: st.lampsLost, dex: st.dex.length, dexTotal: total, rescues: st.rescues.length };
+    const main = Object.keys(deaths).filter(k => deaths[k].era), total = main.length; // 덤 사건(era 0)은 세지 않는다
+    return { crossed: st.path.length, lampsLost: st.lampsLost, dex: st.dex.filter(k => main.includes(k)).length, dexTotal: total, rescues: st.rescues.length };
   }
 
   /* «가장 억울한 죽음» 후보: 이번 판에서 겪은 어긋난 죽음. 실제 피해를 다루는 담담한 죽음은 놀이로 삼지 않게 뺀다.
@@ -314,7 +314,7 @@ const Logic = (() => {
   /* 칭호: 수치 대신 보여 주는 성취 */
   function titles(st, deaths) {
     const out = [];
-    const slips = Object.keys(deaths).filter(k => deaths[k].kind === "slip");
+    const slips = Object.keys(deaths).filter(k => deaths[k].kind === "slip" && deaths[k].era);
     if (st.lampsLost === 0) out.push("등불을 하나도 끄지 않고 건넌 사람");
     if (st.rescues.length) out.push("친구 덕에 다시 일어선 사람");
     if (Object.keys(st.relicUsed).length) out.push("지난 생의 유품으로 길을 찾은 사람");
