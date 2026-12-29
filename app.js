@@ -94,22 +94,23 @@ function nextRun() {
 function seed() { return S.sid + "#" + S.run; }
 
 /* ── 화면 전환 ── */
-const SCREENS = ["s0", "s1", "sPrac", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "s6", "sExplore"]; // s5 = 유품
+const SCREENS = ["s0", "s1", "sPrac", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "sOrder", "s6", "sExplore", "sUnfair"]; // s5 = 유품, sOrder = 연표 맞추기
 function show(key) {
   SCREENS.forEach(k => { $(k).hidden = k !== key; });
   $("topbar").hidden = !["s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5"].includes(key);
   renderTop();
   window.scrollTo(0, 0);
 }
-function curEra() { return ERAS[Math.min(G.eraIdx, ERAS.length - 1)]; }
+function eraOf(id) { return id === 0 ? EXTRA_ERA : ERAS.find(e => e.id === id); }
+function curEra() { return exploreEvent && EVENTS[exploreEvent].extra ? EXTRA_ERA : ERAS[Math.min(G.eraIdx, ERAS.length - 1)]; }
 function lampText(n) { return "🏮".repeat(n) + "<span class='off'>" + "🏮".repeat(Math.max(0, Logic.LAMPS - n)) + "</span>"; }
 function renderTop() {
-  const era = exploreEvent ? ERAS[EVENTS[exploreEvent].era - 1] : curEra();
+  const era = exploreEvent ? eraOf(EVENTS[exploreEvent].era) : curEra();
   $("tbEra").textContent = era.name;
   $("tbLamps").innerHTML = G.explore ? "🧭 탐험 중" : lampText(G.lamps);
   $("tbHint").hidden = !Logic.relicFor(G, era.id) || !$("s5").hidden; // 남은 힌트(유품)가 있을 때만. 새로 고르는 화면에서는 숨긴다
   $("tbCardN").textContent = G.cards.length;
-  $("tbDexN").textContent = st.dex.length;
+  $("tbDexN").textContent = Logic.summary(st, ERAS, DEATHS).dex; // 덤에서 겪은 죽음은 세지 않는다
   renderMood();
   renderSound();
 }
@@ -241,7 +242,7 @@ function leavePractice() { st.practice = "done"; save(); enterEra(); }
 /* 이어하기: 죽음 화면·구출을 건너뛸 수 없게 저장된 자리로 돌아간다 */
 function resume() {
   if (st.submitted) { try { S.outText = sessionStorage.getItem(storeKey() + ":out") || ""; } catch (e) { S.outText = ""; } }
-  if (st.submitted || st.atEnding) { renderEnding(); show("s6"); return; }
+  if (st.submitted || st.atEnding) { goEnding(); return; }
   if (st.pendingDeath) { showDeathScreen(st.pendingDeath); return; }
   if (st.practice === "todo") { showPractice(); return; }
   enterEra();
@@ -254,6 +255,7 @@ function enterEra() {
   if (fresh) { st.mode = S.urlMode; Logic.fixFlow(st, era, EVENTS, st.mode, seed()); } // 다음 차시에 선생님이 길이를 바꾸면 새 시대부터 따른다
   S.mode = st.mode || S.urlMode;
   save();
+  if (locked && fresh && orderWaits(1)) { showOrder(1); return; } // 1차시 끝: 다음 시대가 잠겨 있으면 연표 ①부터
   $("eraCard").style.setProperty("--era", era.color);
   $("eraArt").src = "scenes/era" + era.id + ".webp";
   $("eraNo").textContent = era.id + " / " + ERAS.length + " 번째 시대 · 교과서 " + era.pages + "쪽";
@@ -269,23 +271,196 @@ function enterEra() {
   $("eraLocked").hidden = !locked;
   $("eraGo").hidden = locked;
   $("eraGo").textContent = fresh ? "이 시대에서 눈을 뜬다" : "이어서 건너기";
-  $("eraWait").hidden = !(locked && st.doneEvents.length);
+  $("eraWait").hidden = $("eraUnfair").hidden = !(locked && st.doneEvents.length);
   $("eraFinish").hidden = locked || !fresh || st.eraIdx < 2; // 두 시대를 건넌 뒤부터
   show("s2");
 }
 /* 시간이 모자랄 때: 건넌 시대까지만 가지고 마무리로 간다. 제출 전이면 돌아와 이어 갈 수 있다 */
-function askFinish() {
+function askFinish(go) {
   openSheet("여기까지 하고 마무리할까?", b => {
-    b.appendChild(el("p", "", "건넌 시대 " + st.eraIdx + "개로 마무리해. 제출하기 전이면 다시 돌아와서 이어 갈 수 있어."));
+    b.appendChild(el("p", "", "건넌 시대 " + crossedEras().length + "개로 마무리해. 제출하기 전이면 다시 돌아와서 이어 갈 수 있어."));
     const row = el("div", "row");
     const yes = el("button", "btn", "마무리하러 가기"); yes.type = "button"; yes.id = "finishYes";
-    yes.addEventListener("click", () => { $("sheet").hidden = true; st.atEnding = true; st.early = true; save(); renderEnding(); show("s6"); });
+    yes.addEventListener("click", () => { $("sheet").hidden = true; if (go) { go(); return; } st.early = true; goEnding(); });
     const no = el("button", "btn ghost", "계속 건너기"); no.type = "button";
     no.addEventListener("click", () => { $("sheet").hidden = true; });
     row.appendChild(yes); row.appendChild(no); b.appendChild(row);
   });
 }
-function keepGoing() { st.atEnding = false; st.early = false; save(); enterEra(); }
+function keepGoing() { st.atEnding = false; st.early = false; delete st.orders[2]; save(); enterEra(); } // 더 건너고 오면 연표 ②도 새로 맞춘다
+/* 마무리: 연표를 다 맞춘 뒤 마지막 글로. 이미 제출한 기록은 바로 마지막 화면 */
+function goEnding() {
+  st.atEnding = true;
+  if (!st.submitted && orderWaits(2)) { showOrder(2); return; }
+  save(); renderEnding(); show("s6");
+}
+
+/* ── 연표 맞추기(2026-12-29, 효니 «3은 좋은데»): 카드를 끌거나, 카드를 누르고 자리를 누른다. 등불은 안 꺼진다 ── */
+let O = null, orderNo = 1, orderTest = false, orderPick = "", orderWhy = null, orderHelped = "", orderDrag = null, orderShut = 0;
+/* n번 연표를 아직 안 맞췄나. 처음 물을 때 겪은 사건으로 만들어 저장한다. 재배포로 없어진 사건이 있으면 새로 만든다 */
+function orderWaits(n) {
+  const o = st.orders[n];
+  if (!o || (!o.done && !Logic.orderAnswer(o).every(e => CHRON[e]))) st.orders[n] = Logic.newOrder(st.doneEvents, ORDERS[n]);
+  save();
+  return !st.orders[n].done;
+}
+function showOrder(n, test) {
+  orderNo = n; orderTest = !!test;
+  O = test ? Logic.newOrder([].concat(...ORDERS[n]), ORDERS[n]) : st.orders[n]; // 미리보기의 «골라서 보기»는 임시로만
+  if (!O.s) O.s = Date.now();
+  orderPick = ""; orderWhy = null; orderHelped = "";
+  saveOrder(); renderOrder();
+  show("sOrder");
+}
+function saveOrder() { if (!orderTest) save(); }
+function orderRight() { return O.fixed.length === O.slots.length; }
+function orderCard(eid, n, fixed) {
+  const b = el("button", "o-card"); b.type = "button"; b.dataset.eid = eid;
+  const im = document.createElement("img"); im.src = "scenes/" + eid + ".webp"; im.alt = ""; im.draggable = false;
+  b.appendChild(im);
+  const t = el("span", "o-t"); t.appendChild(el("b", "", CHRON[eid].t));
+  if (fixed && orderRight()) t.appendChild(el("span", "o-year", CHRON[eid].y || EVENTS[eid].year.split(" · ")[0])); // 다 맞으면 때가 나타난다
+  else if (!fixed || eid === orderHelped) t.appendChild(el("span", "o-d", CHRON[eid].d));
+  b.appendChild(t);
+  if (fixed) { b.disabled = true; b.classList.add("right"); if (orderRight()) b.style.animationDelay = n * 120 + "ms"; return b; }
+  b.classList.toggle("picked", orderPick === eid);
+  b.setAttribute("aria-pressed", orderPick === eid ? "true" : "false");
+  if (orderWhy && orderWhy.includes(eid)) b.classList.add("check");
+  b.addEventListener("click", () => tapOrder(eid));
+  b.addEventListener("pointerdown", e => startDrag(e, eid, b));
+  return b;
+}
+function renderOrder(focusId) {
+  const right = orderRight(), more = O.i + 1 < O.sets.length;
+  const left = Logic.shuffled(O.sets[O.i], S.sid + ":order:" + orderNo + O.i).filter(e => !O.slots.includes(e));
+  $("orderHelp").textContent = right ? (more ? "맞았어! 이 뒤에 놓을 카드가 더 있어." : "맞았어! 이 순서로 일어났어.") : orderPick ? "이제 놓을 자리를 눌러." : O.i && !O.miss[O.i] ? "이어서 놓아 봐. 카드를 끌거나, 카드를 누르고 자리를 눌러." : "카드를 끌어서 놓거나, 카드를 누르고 자리를 눌러.";
+  const tray = $("orderTray"); tray.innerHTML = "";
+  left.forEach(e => tray.appendChild(orderCard(e, 0, false)));
+  if (!left.length && !right) tray.appendChild(el("p", "o-none", "다 놓았어. 바꾸고 싶으면 놓은 카드를 움직여."));
+  $("orderGrid").classList.toggle("whole", right);
+  const box = $("orderSlots"); box.innerHTML = "";
+  O.slots.forEach((e, n) => {
+    const li = el("li", "o-slot"); if (!O.fixed.includes(n)) li.dataset.slot = n;
+    li.appendChild(el("span", "o-n", String(n + 1)));
+    if (e) li.appendChild(orderCard(e, n, O.fixed.includes(n)));
+    else {
+      const b = el("button", "o-empty" + (orderPick ? " on" : ""), n === 0 ? "가장 먼저" : n === O.slots.length - 1 ? "가장 나중" : ""); b.type = "button";
+      b.setAttribute("aria-label", (n + 1) + "번째 자리");
+      b.addEventListener("click", () => dropOrder(orderPick, n));
+      li.appendChild(b);
+    }
+    box.appendChild(li);
+  });
+  $("orderCheck").hidden = right; $("orderCheck").disabled = O.slots.some(x => !x);
+  $("orderCheck").textContent = left.length ? "카드 " + left.length + "장이 남았어" : "이 순서가 맞는지 보기";
+  $("orderNext").hidden = !right;
+  $("orderNext").textContent = more ? "카드 더 받기" : orderTest ? "목록으로 돌아가기" : orderNo === 2 ? "마지막 글 쓰러 가기" : "다음으로";
+  $("orderSkip").hidden = right || !(orderTest || st.early || S.preview); // 시간이 모자라 일찍 마무리하는 학생
+  $("orderSkip").textContent = orderTest ? "목록으로 돌아가기" : "시간이 없으면 건너뛰기";
+  $("orderWhy").hidden = !orderWhy;
+  if (orderWhy) {
+    const a = CHRON[orderWhy[0]].t, h = orderHelped && CHRON[orderHelped].t;
+    $("orderWhyT").textContent = "«" + a + "»" + (hasBatchim(a) ? "이" : "가") + " «" + CHRON[orderWhy[1]].t + "»보다 먼저야.";
+    $("orderWhyP").textContent = WHY[orderWhy.join(">")] || whyEra(orderWhy);
+    $("orderWhyH").textContent = h ? "🎁 «" + h + "» 카드는 제자리에 놓아 줄게." + (right ? " 그랬더니 나머지도 맞았어." : " 나머지를 맞춰 봐.") : "";
+  }
+  if (focusId) { const b = document.querySelector('#sOrder [data-eid="' + focusId + '"]'); if (b) b.focus({ preventScroll: true }); }
+}
+/* 서로 다른 시대의 사건이 한 묶음에 섞였을 때(사건을 적게 뽑는 mode 1·2) */
+function whyEra(pair) { return "네가 건너온 차례를 떠올려 봐. 앞의 것은 «" + eraOf(EVENTS[pair[0]].era).name + "», 뒤의 것은 «" + eraOf(EVENTS[pair[1]].era).name + "»에서 겪었어."; }
+function tapOrder(eid) {
+  if (Date.now() < orderShut) return; // 끌어 놓은 바로 뒤에 따라오는 누름은 버린다
+  const at = O.slots.indexOf(eid);
+  if (orderPick === eid) orderPick = "";
+  else if (orderPick && at >= 0) { dropOrder(orderPick, at); return; } // 놓인 카드 위를 누르면 그 자리에 놓는다
+  else orderPick = eid;
+  renderOrder(eid);
+}
+function dropOrder(eid, to) {
+  if (!eid) { $("orderHelp").textContent = "놓을 카드를 먼저 눌러."; return; }
+  if (!Logic.orderPlace(O, eid, to)) return;
+  orderPick = ""; saveOrder();
+  renderOrder(eid);
+}
+function checkOrder() {
+  const r = Logic.orderCheck(O);
+  if (r.type === "empty") return;
+  orderPick = "";
+  orderWhy = r.type === "wrong" ? r.pair : null; orderHelped = r.help || "";
+  /* 놓아 준 카드로 나머지까지 맞았으면 바로 맞은 것으로 친다 */
+  if (r.help && O.slots.every((e, i) => e === Logic.orderAnswer(O)[i])) O.fixed = O.slots.map((e, i) => i);
+  if (orderRight()) {
+    if (!quietOrder()) Sound.play("pass");
+  }
+  saveOrder(); renderOrder();
+  const go = $(orderWhy ? "orderWhy" : "orderNext");
+  if (!orderWhy) go.focus({ preventScroll: true });
+  go.scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" });
+}
+/* 실제 피해를 다루는 사건이 섞인 묶음에서는 소리를 내지 않는다 */
+function quietOrder() { return O.sets[O.i].some(e => Object.values(DEATHS).some(d => d.event === e && d.tone === "calm")); }
+function nextOrder() {
+  orderWhy = null; orderHelped = "";
+  Logic.orderNext(O);
+  if (O.done) { leaveOrder(); return; }
+  saveOrder(); renderOrder(); window.scrollTo(0, 0);
+}
+function skipOrder() { O.done = true; O.skipped = true; leaveOrder(); }
+function leaveOrder() {
+  if (O.done && !O.e) O.e = Date.now();
+  saveOrder(); O = null;
+  if (orderTest) renderExplore(); else if (orderNo === 2) goEnding(); else enterEra();
+}
+/* 제출 기록에 남길 것: 낸 사건, 묶음마다 틀린 횟수, 걸린 초 */
+function orderLog() {
+  const out = {};
+  Object.entries(st.orders).forEach(([n, o]) => { if (o.sets.length) out[n] = { sets: o.sets, miss: o.miss, sec: o.s && o.e ? Math.round((o.e - o.s) / 1000) : null, skipped: !!o.skipped }; });
+  return out;
+}
+/* 끌기: 손가락·펜·마우스 모두 pointer 이벤트 하나로. 8px 넘게 움직여야 끌기이고, 그보다 짧으면 누름이다 */
+function startDrag(e, eid, b) {
+  orderShut = 0; // 새로 누르기 시작했으면 진짜 누름이다
+  if (e.button || orderDrag) return;
+  orderDrag = { eid, b, id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, ghost: null, over: null };
+}
+function moveDrag(e) {
+  const d = orderDrag; if (!d || e.pointerId !== d.id) return;
+  d.px = e.clientX; d.py = e.clientY;
+  if (!d.ghost) {
+    if (Math.hypot(d.px - d.x, d.py - d.y) < 8) return;
+    const r = d.b.getBoundingClientRect();
+    d.dx = d.x - r.left; d.dy = d.y - r.top;
+    d.ghost = d.b.cloneNode(true); d.ghost.classList.add("ghost"); d.ghost.setAttribute("aria-hidden", "true"); d.ghost.style.width = r.width + "px";
+    document.body.appendChild(d.ghost);
+    d.b.classList.add("lifted"); $("sOrder").classList.add("dragging");
+    edgeScroll();
+  }
+  e.preventDefault();
+  placeGhost();
+}
+function placeGhost() {
+  const d = orderDrag;
+  d.ghost.style.transform = "translate(" + (d.px - d.dx) + "px," + (d.py - d.dy) + "px)";
+  const hit = document.elementFromPoint(d.px, d.py), over = hit && hit.closest("#orderSlots .o-slot[data-slot], #orderTray");
+  if (over !== d.over) { if (d.over) d.over.classList.remove("over"); if (over) over.classList.add("over"); d.over = over; }
+}
+/* 화면 위아래 끝에 대고 있으면 천천히 굴린다: 폰에서 자리가 화면 밖에 있을 때 */
+function edgeScroll() {
+  const d = orderDrag; if (!d || !d.ghost) return;
+  const h = window.innerHeight, v = d.py < 56 ? -6 : d.py > h - 56 ? 6 : 0;
+  if (v) { window.scrollBy(0, v); placeGhost(); }
+  requestAnimationFrame(edgeScroll);
+}
+function endDrag(e, cancel) {
+  const d = orderDrag; if (!d || e.pointerId !== d.id) return;
+  orderDrag = null;
+  if (!d.ghost) return; // 짧게 누른 것은 click이 맡는다
+  orderShut = Date.now() + 350;
+  d.ghost.remove(); d.b.classList.remove("lifted"); $("sOrder").classList.remove("dragging");
+  if (d.over) d.over.classList.remove("over");
+  if (cancel || !d.over || !O || (d.over.id !== "orderTray" && !d.over.dataset.slot)) return; // 맞힌 자리에는 못 놓는다
+  dropOrder(d.eid, d.over.id === "orderTray" ? -1 : Number(d.over.dataset.slot));
+}
 function curFlow() { return Logic.savedFlow(st, curEra(), EVENTS, S.mode); }
 /* 시대 진행표의 지금 칸으로 간다 */
 function runStep() {
@@ -295,11 +470,12 @@ function runStep() {
   if (step.relic) { renderRelic(); show("s5"); return; }
   if (!G.node || (G.node !== "END" && !NODES[G.node])) { G.node = EVENTS[step].start; G.pendingDeath = null; save(); } // 재배포로 자리가 없어져도 막히지 않게
   if (!st.times[curEra().id]) { st.times[curEra().id] = { s: Date.now() }; save(); }
+  if (!st.times["e" + step]) { st.times["e" + step] = { s: Date.now() }; save(); } // 사건마다도 잰다(e3B처럼). 시대 도중에 마무리해도 남는다
   beginEvent(step);
   goNode(G.node);
 }
 function nextEra() {
-  if (G.eraIdx + 1 >= ERAS.length) { st.atEnding = true; save(); renderEnding(); show("s6"); return; }
+  if (G.eraIdx + 1 >= ERAS.length) { goEnding(); return; }
   st.eraIdx += 1; st.stepIdx = 0; st.node = null; st.lamps = Logic.LAMPS; save();
   enterEra();
 }
@@ -310,7 +486,7 @@ function curEventId() { return exploreEvent || curFlow()[G.stepIdx]; }
 /* ── 이야기 진행 ── */
 function beginEvent(eid) {
   const ev = EVENTS[eid];
-  $("stage").style.setProperty("--era", ERAS[ev.era - 1].color);
+  $("stage").style.setProperty("--era", eraOf(ev.era).color);
   $("sceneBg").src = "scenes/" + eid + ".webp";
   $("sceneWho").hidden = true; $("sceneWho").dataset.key = "";
   $("scYear").textContent = ev.year;
@@ -519,7 +695,7 @@ function isSlip(c) { return !!c.death && DEATHS[c.death].kind === "slip"; }
 function renderNow(n) {
   const slip = n.choices.some(isSlip);
   $("panelNow").hidden = false;
-  $("nowYear").textContent = "📅 지금은 " + EVENTS[curEventId()].year;
+  $("nowYear").textContent = "📅 지금은 " + (n.now || EVENTS[curEventId()].year);
   $("nowRule").textContent = slip ? "이때 정말 할 수 있었던 일을 골라. " + (n.slipRule || "아직 없는 것, 이미 끝난 일, 사실과 다른 일") + "을 고르면 " + (G.explore ? "어긋난 길이야." : "등불이 꺼져.") : "";
   $("nowLast").hidden = G.explore || G.lamps !== 1 || !slip;
 }
@@ -606,7 +782,7 @@ function showDeathScreen(did) {
   const calm = d.tone === "calm";
   $("deathCard").classList.toggle("calm", calm);
   $("deathIcon").textContent = calm ? "📝" : "💀";
-  $("deathEyebrow").textContent = "지금은 " + EVENTS[d.event].year.split(" · ")[0] + ", 어긋난 길이었어";
+  $("deathEyebrow").textContent = "지금은 " + ((nodeOf(G.node) || {}).now || EVENTS[d.event].year).split(" · ")[0] + ", 어긋난 길이었어";
   $("deathTitle").textContent = d.title;
   $("deathWhy").textContent = d.why;
   $("deathPage").textContent = "📖 교과서 " + d.p + "쪽";
@@ -634,7 +810,7 @@ function leaveMemory() { G.pendingDeath = null; save(); goNode(G.node); }
 /* ── 심판 ── */
 function renderTrial(id, n, hintSaid) {
   $("panelQ").textContent = "❓ " + n.lines[n.lines.length - 1][1]; // 물음을 고르는 칸 바로 위에(앞 글 속에 묻히지 않게, 2026-12-24)
-  $("panelNote").textContent = "답이 되는 사료를 하나 골라 줘. 틀리면 등불이 하나 꺼져.";
+  $("panelNote").textContent = "답이 되는 사료를 하나 골라 줘." + (G.explore ? " 틀려도 괜찮아." : " 틀리면 등불이 하나 꺼져.");
   const body = $("panelBody"); body.innerHTML = "";
   const look = NODES[n.rewind].look.spots.map(s => s.card);
   const mine = Logic.shuffled(look.filter(c => G.cards.includes(c)), S.sid + id);
@@ -667,7 +843,7 @@ function trialPick(id, n, cid) {
   const r = Logic.trialCard(G, id, n, cid);
   if (r.type === "blocked") return;
   save();
-  if (r.type === "ask") { clearPanel(); renderTop(); playLines([[null, r.reply, _c], [null, "등불이 하나 꺼졌다.", _c]], () => goNode(id, true)); return; }
+  if (r.type === "ask") { clearPanel(); renderTop(); playLines([[null, r.reply, _c]].concat(G.explore ? [] : [[null, "등불이 하나 꺼졌다.", _c]]), () => goNode(id, true)); return; }
   clearPanel();
   if (!quietEvent()) Sound.play("pass");
   playLines(n.pass, () => goNode(r.next));
@@ -767,6 +943,7 @@ function showReal() {
   $("realPage").textContent = "📖 교과서 " + ev.real.p + "쪽";
   $("realGuess").hidden = false;
   $("realShown").hidden = true;
+  $("realFinish").hidden = G.explore || st.eraIdx < 2; // 2차시(세 번째 시대부터)에는 사건이 끝날 때마다 마무리로 갈 수 있다
   show("sReal");
   if (skip()) openReal(); // 미리보기는 바로 펼친다
 }
@@ -777,11 +954,13 @@ function openReal() {
   document.querySelectorAll("#realBody .real-line").forEach((p, i) => setTimeout(() => p.classList.add("show"), noMotion() ? 0 : 80 + i * 160));
   if (window.innerWidth < 900) $("realShown").scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" });
 }
-function leaveReal() {
+function leaveReal(finish) {
   const done = curEventId();
   if (!st.doneEvents.includes(done)) st.doneEvents.push(done);
   if (G.explore) { exitExploreRun(); return; }
+  const tm = st.times["e" + done]; if (tm && !tm.e) tm.e = Date.now();
   st.stepIdx += 1; st.node = null; save();
+  if (finish === true) { st.early = true; goEnding(); return; }
   runStep();
 }
 
@@ -948,7 +1127,7 @@ async function submitAll() {
   st.essay = $("endText").value.trim();
   if (S.write && !skip()) {
     if (!st.essayEra) { $("s6Err").textContent = "글로 쓸 시대를 하나 골라 줘."; return; }
-    if (countChars(st.essay) < CONFIG.ESSAY_MIN) { $("s6Err").textContent = "최소 " + CONFIG.ESSAY_MIN + "자는 써 줘. 고른 쪽과 그 까닭이면 돼."; return; }
+    if (countChars(st.essay) < CONFIG.ESSAY_MIN) { $("s6Err").textContent = "최소 " + CONFIG.ESSAY_MIN + "자는 써 줘. 고른 쪽과 그 이유면 돼."; return; }
   }
   $("s6Err").textContent = "";
   S.sending = true; $("submitBtn").disabled = true; $("submitBtn").textContent = "보내는 중…";
@@ -963,7 +1142,7 @@ async function submitAll() {
     choicesJson: JSON.stringify({
       v: 3, sid: S.sid, name: S.name, ban: S.ban, charName: st.charName, mode: S.mode,
       path: st.path.map(p => ({ node: p.node, pick: p.pick })), deaths: st.deathLog.map(d => d.id), dex: st.dex,
-      lampsLost: st.lampsLost, rescues: st.rescues, relics: st.relics, relicUsed: st.relicUsed, keys: st.keys, asks: st.asks, run: S.run, essayEra: st.essayEra, essay: st.essay, early: !!st.early, mins: eraMinutes(), ts: new Date().toISOString()
+      lampsLost: st.lampsLost, rescues: st.rescues, relics: st.relics, relicUsed: st.relicUsed, keys: st.keys, asks: st.asks, run: S.run, essayEra: st.essayEra, essay: st.essay, early: !!st.early, eras: crossedEras().map(e => e.id), orders: orderLog(), unfair: st.unfair, extras: st.doneEvents.filter(e => EVENTS[e] && EVENTS[e].extra), mins: eraMinutes(), ts: new Date().toISOString()
     })
   };
   Object.assign(payload, FocusGuard.payload());
@@ -987,7 +1166,7 @@ async function submitAll() {
   renderPadlet();
   $("outMsg").textContent = S.preview ? "미리보기라 저장하지 않았어." : (copied ? "제출했고 글도 복사했어!" : "제출했어! 복사가 안 됐으니 «다시 복사»를 눌러 줘.");
 }
-/* 시대마다 걸린 분(길이를 맞출 때 보려고 남긴다). 차시가 끼면 길게 잡히니 90분 넘는 값은 뺀다 */
+/* 시대마다, 사건마다(e로 시작하는 칸) 걸린 분(길이를 맞출 때 보려고 남긴다). 차시가 끼면 길게 잡히니 90분 넘는 값은 뺀다 */
 function eraMinutes() {
   const out = {};
   Object.entries(st.times).forEach(([id, t]) => { if (t.s && t.e && t.e - t.s < 90 * 60000) out[id] = Math.round((t.e - t.s) / 6000) / 10; });
@@ -1011,21 +1190,59 @@ async function copyOut() {
   $("outMsg").textContent = !ok ? "복사가 안 됐어. 한 번 더 눌러 줘." : (st.submitted ? "복사했어. 필요한 곳에 붙여넣기 해." : "복사했어. 제출 버튼도 꼭 눌러 줘!");
 }
 
+/* ── 가장 억울한 죽음(1차시 끝, 반 전체가 까닭 맞히기): 고른 장면과 행동만 크게 보이고 까닭은 가린다 ── */
+let unfairList = [], unfairAt = null;
+function showUnfair() {
+  unfairList = Logic.unfairList(st, DEATHS, NODES);
+  unfairAt = null;
+  renderUnfair(); show("sUnfair");
+}
+function unNow(x) { return NODES[x.node].now || EVENTS[DEATHS[x.death].event].year; }
+function badChoice(x) { return NODES[x.node].choices.find(c => c.death === x.death); }
+function renderUnfair() {
+  const died = unfairList.length && unfairList[0].kind === "death";
+  $("unPick").hidden = !!unfairAt; $("unShow").hidden = !unfairAt;
+  if (!unfairAt) {
+    $("unTitle").textContent = died || !unfairList.length ? "💀 가장 억울한 죽음" : "😮 가장 아슬아슬했던 갈림길";
+    $("unNote").textContent = !unfairList.length ? "아직 고를 만한 갈림길이 없어." : died ? "네가 겪은 죽음에서 친구들에게 보여 줄 하나를 골라." : "한 번도 안 죽었네! 네가 고르지 않고 비켜 간 길 하나를 골라.";
+    const box = $("unList"); box.innerHTML = "";
+    unfairList.forEach((x, i) => box.appendChild(panelButton(i + 1, badChoice(x).t, unNow(x), () => { unfairAt = x; st.unfair = x; save(); renderUnfair(); window.scrollTo(0, 0); }, "show")));
+    return;
+  }
+  const d = DEATHS[unfairAt.death];
+  $("unImg").src = "scenes/" + d.event + ".webp";
+  $("unNow").textContent = "📅 " + unNow(unfairAt);
+  $("unRole").textContent = "나는 " + EVENTS[d.event].role + ".";
+  $("unAct").textContent = "«" + badChoice(unfairAt).t + "»";
+  $("unEnd").textContent = unfairAt.kind === "death" ? "이걸 골랐다가 죽었다. 왜일까?" : "이걸 골랐다면 죽었다. 왜일까?";
+  $("unWhy").hidden = true; $("unOpen").hidden = false;
+  $("unWhyT").textContent = d.why; $("unWhyP").textContent = "📖 교과서 " + d.p + "쪽";
+}
+function openUnfair() { $("unWhy").hidden = false; $("unOpen").hidden = true; $("unWhy").scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" }); }
+
 /* ── 자유 탐험(제출 뒤, 미리보기): 임시 상태로 움직여 제출 기록은 그대로다. 도감만 공유한다 ── */
 function renderExplore(from) {
   if (typeof from === "string") S.exploreFrom = from;
   const waiting = S.exploreFrom === "era"; // 다음 시대를 기다리는 동안에는 이미 건넌 사건만
-  $("exploreTitle").textContent = waiting ? "🧭 건넌 사건 다시 보기" : "🧭 자유 탐험";
-  $("exploreNote").textContent = waiting ? "기다리는 동안 안 골라 본 길을 골라 봐. 안 해도 괜찮아. 등불은 꺼지지 않고, 새로 겪은 죽음은 도감에 모여." : "등불 걱정 없이 어떤 사건이든 다시 해 봐. 제출한 기록은 그대로 있고, 새로 본 것만 도감에 더해져.";
+  $("exploreTitle").textContent = waiting ? "🗝️ 덤 사건" : "🧭 덤 사건과 자유 탐험";
+  $("exploreNote").textContent = waiting ? "본 이야기에는 없는 사건이야. 건넌 사건에서 안 골라 본 길을 골라 봐도 돼. 안 해도 괜찮고, 등불은 꺼지지 않아." : "등불 걱정 없이 어떤 사건이든 다시 해 봐. 제출한 기록은 그대로 있고, 새로 본 것만 도감에 더해져.";
   const box = $("exploreList"); box.innerHTML = "";
-  ERAS.forEach(era => {
-    const evs = era.flow.filter(f => typeof f === "string" && (!waiting || st.doneEvents.includes(f)));
+  if (S.preview && !waiting) {
+    box.appendChild(el("h3", "", "연표 맞추기"));
+    Object.keys(ORDERS).filter(n => ORDERS[n].length).forEach(n => {
+      const b = el("button", "btn ghost", n === "1" ? "연표 ① 1차시 끝" : "연표 ② 마지막 글 앞"); b.type = "button";
+      b.appendChild(el("span", "ex-sub", "사건 " + [].concat(...ORDERS[n]).length + "개")); b.addEventListener("click", () => showOrder(Number(n), true)); box.appendChild(b);
+    });
+  }
+  const drawer = Object.keys(EVENTS).filter(e => EVENTS[e].extra && (!waiting || EVENTS[e].extra === 1)); // 1차시 끝에는 1차시 덤만
+  const rows = [[EXTRA_ERA, drawer]].concat(ERAS.map(era => [era, era.flow.filter(f => typeof f === "string" && (!waiting || st.doneEvents.includes(f)))]));
+  rows.forEach(([era, evs]) => {
     if (!evs.length) return;
-    box.appendChild(el("h3", "", era.name));
+    box.appendChild(el("h3", "", era.id ? era.name : "🗝️ " + era.name));
     evs.forEach(eid => {
       const ev = EVENTS[eid], ds = Object.keys(DEATHS).filter(d => DEATHS[d].event === eid);
       const b = el("button", "btn ghost", ev.title); b.type = "button";
-      b.appendChild(el("span", "ex-sub", ev.year + " · 💀 겪은 죽음 " + ds.filter(d => st.dex.includes(d)).length + "/" + ds.length));
+      b.appendChild(el("span", "ex-sub", ev.year + (ev.extra && st.doneEvents.includes(eid) ? " · ✅ 해 봤어" : "") + " · 💀 겪은 죽음 " + ds.filter(d => st.dex.includes(d)).length + "/" + ds.length));
       b.addEventListener("click", () => startExploreRun(eid));
       box.appendChild(b);
     });
@@ -1040,7 +1257,7 @@ function leaveExplore() {
 }
 function startExploreRun(eid) {
   G = Logic.newState(); G.explore = true; G.dex = st.dex; G.charName = st.charName;
-  G.eraIdx = EVENTS[eid].era - 1;
+  G.eraIdx = Math.max(0, EVENTS[eid].era - 1);
   exploreEvent = eid;
   nextExploreAsk(eid);
   G.node = EVENTS[eid].start;
@@ -1111,12 +1328,14 @@ function openCards() {
   });
 }
 function openDex() {
-  const all = Object.keys(DEATHS);
-  openSheet("💀 도감 " + st.dex.length + " / " + all.length, b => {
+  const all = Object.keys(DEATHS), sum = Logic.summary(st, ERAS, DEATHS);
+  openSheet("💀 도감 " + sum.dex + " / " + sum.dexTotal, b => {
     b.appendChild(el("p", "note", "도감은 네가 겪은 죽음을 모은 곳이야. 지나간 사건의 칸에는 단서가 보여. 제출하면 자유 탐험에서 빈칸을 채울 수 있어."));
-    ERAS.forEach(era => {
+    ERAS.concat(EXTRA_ERA).forEach(era => {
+      const mine = all.filter(k => DEATHS[k].era === era.id && (era.id || st.dex.includes(k) || st.doneEvents.includes(DEATHS[k].event))); // 덤은 해 본 것만
+      if (!mine.length) return;
       b.appendChild(el("h3", "dex-era", era.name));
-      all.filter(k => DEATHS[k].era === era.id).forEach(k => {
+      mine.forEach(k => {
         const d = DEATHS[k], seen = st.dex.includes(k), passed = st.doneEvents.includes(d.event);
         const row = el("div", "dex " + d.kind + (seen ? " seen" : ""));
         row.appendChild(el("b", "", seen ? (d.kind === "memory" ? "🕯 " : d.tone === "calm" ? "📝 " : "💀 ") + d.title : "??? "));
@@ -1164,8 +1383,19 @@ function init() {
   $("s1Next").addEventListener("click", makeChar);
   $("eraGo").addEventListener("click", () => { runStep(); });
   $("eraWait").addEventListener("click", () => renderExplore("era"));
-  $("eraFinish").addEventListener("click", askFinish);
+  $("eraUnfair").addEventListener("click", showUnfair);
+  $("unOpen").addEventListener("click", openUnfair);
+  $("unOther").addEventListener("click", () => { unfairAt = null; renderUnfair(); window.scrollTo(0, 0); });
+  $("unBack").addEventListener("click", enterEra);
+  $("unBack2").addEventListener("click", enterEra);
+  $("eraFinish").addEventListener("click", () => askFinish());
   $("keepGoing").addEventListener("click", keepGoing);
+  $("orderCheck").addEventListener("click", checkOrder);
+  $("orderNext").addEventListener("click", nextOrder);
+  $("orderSkip").addEventListener("click", skipOrder);
+  document.addEventListener("pointermove", moveDrag, { passive: false });
+  document.addEventListener("pointerup", e => endDrag(e, false));
+  document.addEventListener("pointercancel", e => endDrag(e, true));
   $("toWrite").addEventListener("click", () => $("endWrite").scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "start" }));
   $("stage").addEventListener("click", onStageTap);
   $("deathNext").addEventListener("click", leaveDeath);
@@ -1176,7 +1406,8 @@ function init() {
   $("rescueBack").addEventListener("click", () => rescueStep(false));
   $("rescueBtn").addEventListener("click", doRescue);
   $("restartBtn").addEventListener("click", doRestart);
-  $("realNext").addEventListener("click", leaveReal);
+  $("realNext").addEventListener("click", () => leaveReal());
+  $("realFinish").addEventListener("click", () => askFinish(() => leaveReal(true)));
   $("realOpen").addEventListener("click", openReal);
   $("tbSound").addEventListener("click", () => { Sound.toggle(); renderSound(); });
   $("esHintBtn").addEventListener("click", () => { $("esHint").hidden = !$("esHint").hidden; });
@@ -1197,7 +1428,7 @@ function init() {
   $("sheetClose").addEventListener("click", () => { $("sheet").hidden = true; });
   $("pvJump").addEventListener("click", () => { S.sid = $("sid").value.trim() || "30500"; S.name = $("sname").value.trim() || "미리보기"; st.charName = "미리보기"; renderExplore("start"); });
   document.addEventListener("keydown", onKey);
-  Glossary.start({ terms: GLOSSARY, skip: ["#topbar", ".word-skip"] }); // 어려운 낱말 풀이
+  Glossary.start({ terms: GLOSSARY, skip: ["#topbar", ".word-skip", "#orderHelp"] }); // 어려운 낱말 풀이
 }
 
 init();

@@ -13,7 +13,7 @@
 <meta property="og:image:height" content="671">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/Tenada.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="previewBar" class="preview-bar" hidden>미리보기 모드 — 저장되지 않아. 활동을 다 안 해도 넘어갈 수 있어.</div>
@@ -105,7 +105,8 @@
       </div>
       <p id="eraLocked" class="locked" hidden>🔒 이 시대는 다음 시간에 열려. 지금까지 한 건 저장돼 있어.</p>
       <button id="eraGo" class="btn wide" type="button">이 시대에서 눈을 뜬다</button>
-      <button id="eraWait" class="btn wide" type="button" hidden>기다리는 동안 안 가 본 길 가 보기</button>
+      <button id="eraWait" class="btn wide" type="button" hidden>🗝️ 덤 사건 하러 가기</button>
+      <button id="eraUnfair" class="btn ghost wide" type="button" hidden>💀 가장 억울한 죽음 고르기</button>
       <button id="eraFinish" class="link-btn" type="button" hidden>시간이 다 됐으면, 여기까지 하고 마무리하기</button>
     </div>
   </section>
@@ -210,6 +211,7 @@
         <div id="realBody"></div>
         <p id="realPage" class="rs-page"></p>
         <button id="realNext" class="btn wide" type="button">다음으로</button>
+        <button id="realFinish" class="link-btn" type="button" hidden>시간이 다 됐으면, 여기까지 하고 마무리하기</button>
       </div>
     </div>
   </section>
@@ -245,6 +247,22 @@
     </div>
   </section>
 
+  <!-- 연표 맞추기: 마지막 글 앞 -->
+  <section id="sOrder" class="screen" hidden>
+    <div class="order">
+      <h2 class="on-night-q">일어난 순서대로 연표에 놓아 봐</h2>
+      <p id="orderHelp" class="note on-night" role="status"></p>
+      <div id="orderGrid" class="order-grid">
+        <div id="orderTray" class="o-tray"></div>
+        <ol id="orderSlots" class="o-slots" aria-label="연표"></ol>
+      </div>
+      <div id="orderWhy" class="reply" role="status" hidden><b id="orderWhyT"></b><p id="orderWhyP"></p><p id="orderWhyH"></p></div>
+      <button id="orderCheck" class="btn wide" type="button"></button>
+      <button id="orderNext" class="btn wide" type="button" hidden></button>
+      <button id="orderSkip" class="link-btn on-night-link" type="button" hidden></button>
+    </div>
+  </section>
+
   <!-- 엔딩 -->
   <section id="s6" class="screen" hidden>
     <div class="card">
@@ -275,7 +293,7 @@
           <div id="esOpts" class="es-opts"></div>
           <button id="esHintBtn" class="link-btn" type="button">💡 막막하면 힌트 보기</button>
           <p id="esHint" class="hint" hidden></p>
-          <label for="endText">내 생각과 까닭 (2~3문장)</label>
+          <label for="endText">내 생각과 이유 (2~3문장)</label>
           <textarea id="endText" rows="4" maxlength="400"></textarea>
           <p class="count"><span id="endCount">0</span>자</p>
         </div>
@@ -292,8 +310,28 @@
         <a id="padletBtn" class="btn ghost" target="_blank" rel="noopener" hidden>패들렛 열기</a>
         <span id="padletMsg" class="note"></span>
       </div>
-      <button id="exploreBtn" class="btn wide" type="button" hidden>🧭 자유 탐험 — 안 가 본 길 가 보기</button>
+      <button id="exploreBtn" class="btn wide" type="button" hidden>🗝️ 덤 사건과 자유 탐험</button>
       <button id="redoBtn" class="link-btn" type="button">처음부터 다시 하기</button>
+    </div>
+  </section>
+
+  <!-- 가장 억울한 죽음 -->
+  <section id="sUnfair" class="screen" hidden>
+    <div id="unPick" class="narrow">
+      <h2 id="unTitle" class="on-night-q"></h2>
+      <p id="unNote" class="note on-night"></p>
+      <div id="unList" class="choices"></div>
+      <button id="unBack" class="btn wide" type="button">돌아가기</button>
+    </div>
+    <div id="unShow" class="un-show" hidden>
+      <figure class="art"><img id="unImg" width="1024" height="572" alt="" decoding="async"></figure>
+      <p id="unNow" class="un-now"></p>
+      <p id="unRole" class="un-role"></p>
+      <p id="unAct" class="un-act"></p>
+      <p id="unEnd" class="un-end"></p>
+      <button id="unOpen" class="btn wide" type="button">이유 보기</button>
+      <div id="unWhy" class="reply" role="status" hidden><p id="unWhyT"></p><p id="unWhyP" class="note"></p></div>
+      <div class="row"><button id="unOther" class="btn ghost" type="button">다른 것 고르기</button><button id="unBack2" class="btn ghost" type="button">돌아가기</button></div>
     </div>
   </section>
 
@@ -328,8 +366,8 @@
 
 <script src="focus_guard.js"></script>
 <script src="glossary.js"></script>
-<script src="data.js?v=13"></script>
-<script src="logic.js?v=13"></script>
-<script src="app.js?v=17"></script>
+<script src="data.js?v=14"></script>
+<script src="logic.js?v=14"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
