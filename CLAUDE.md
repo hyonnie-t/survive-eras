@@ -6,7 +6,7 @@
 ## 구조
 - `data.js` — `SOURCES`(쪽별 근거, 화면에 안 나옴) / `SPEAKERS` / `CARDS`(사료) / `DEATHS`(도감) / `EVENTS`(사건 16개와 덤 4개, 실제 역사 카드) / `NODES`(대사·둘러보기·갈림길·심판) / `ERAS`(시대, flow 순서, 유품 안내 `relicQ`, 엔딩 질문 `essay`) / `CHRON`·`ORDERS`·`WHY`(연표) / `ASKS`(바뀌는 물음) / `GLOSSARY`
 - `logic.js` — 판정(DOM 없음, `Math.random` 없음): 학번으로 선택지 섞기, «학번#판» 씨앗으로 물음·셋째 사건 뽑기, 죽음·등불, 둘러보기, 심판, 구출, 사건 처음부터, 칭호, 유품, 🔑 길. `node tests/logic.test.mjs`·`review.test.mjs`·`relic.test.mjs`
-- `scenes/` — 장면 그림(2026-11-09, 힉스필드 gpt_image_2_6, 분위기 그림): 사건 배경 `<사건 id>.webp`(1024px) 16장(1D·2D·3D·4D는 2026-12-23, 캔바 AI)과 덤 4장(X1~X4, 2026-12-29, 제미나이. 효니 확인 전 시안), 말하는 사람 `p_<SPEAKERS 키>.webp`(360px) 11장. 시대 여는 그림 `era1~4.webp`(2026-12-22, 캔바 AI), `relic.webp`·`ending.webp`(세계사판과 같은 그림). 화자를 새로 넣으면 그림도 같이 넣는다(없으면 장면 액자는 숨고 대사 줄은 ic 글자로 대신). 그림은 사료 자리에 쓰지 않는다.
+- `scenes/` — 장면 그림(2026-11-09, 힉스필드 gpt_image_2_6, 분위기 그림): 사건 배경 `<사건 id>.webp`(1024px) 16장(1D·2D·3D·4D는 2026-12-23, 캔바 AI)과 덤 4장(X1~X4, 2026-12-29, 제미나이. 2026-12-30 효니 «ㅇㅇ»로 확정), 말하는 사람 `p_<SPEAKERS 키>.webp`(360px) 11장. 시대 여는 그림 `era1~4.webp`(2026-12-22, 캔바 AI), `relic.webp`·`ending.webp`(세계사판과 같은 그림). 화자를 새로 넣으면 그림도 같이 넣는다(없으면 장면 액자는 숨고 대사 줄은 ic 글자로 대신). 그림은 사료 자리에 쓰지 않는다.
 - `app.js` — 화면. 터치·스페이스·엔터로 진행, 숫자키로 선택. `index.html` / `style.css`
 - `verify.mjs` — 데이터 검사. `node verify.mjs "<교과서 쪽별 텍스트 경로>"`로 근거가 원문에 있는지까지 본다. 교과서 텍스트: `클로드작업\산출물\수업평가\참고_비상역사2_교과서_쪽별텍스트_2026-11-02.txt`
 - `focus_guard.js`·`glossary.js`는 history26 `snippets/` 복사본. `draft_guard.js`는 쓰지 않는다(앱이 서술형을 쓰는 대로 자기 저장소에 저장하고, 제출 성공 뒤 글을 지운다).

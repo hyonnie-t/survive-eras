@@ -1127,7 +1127,7 @@ async function submitAll() {
   st.essay = $("endText").value.trim();
   if (S.write && !skip()) {
     if (!st.essayEra) { $("s6Err").textContent = "글로 쓸 시대를 하나 골라 줘."; return; }
-    if (countChars(st.essay) < CONFIG.ESSAY_MIN) { $("s6Err").textContent = "최소 " + CONFIG.ESSAY_MIN + "자는 써 줘. 고른 쪽과 그 까닭이면 돼."; return; }
+    if (countChars(st.essay) < CONFIG.ESSAY_MIN) { $("s6Err").textContent = "최소 " + CONFIG.ESSAY_MIN + "자는 써 줘. 고른 쪽과 그 이유면 돼."; return; }
   }
   $("s6Err").textContent = "";
   S.sending = true; $("submitBtn").disabled = true; $("submitBtn").textContent = "보내는 중…";
