@@ -94,7 +94,7 @@ function nextRun() {
 function seed() { return S.sid + "#" + S.run; }
 
 /* ── 화면 전환 ── */
-const SCREENS = ["s0", "s1", "sPrac", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "sOrder", "s6", "sExplore"]; // s5 = 유품, sOrder = 연표 맞추기
+const SCREENS = ["s0", "s1", "sPrac", "s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5", "sOrder", "s6", "sExplore", "sUnfair"]; // s5 = 유품, sOrder = 연표 맞추기
 function show(key) {
   SCREENS.forEach(k => { $(k).hidden = k !== key; });
   $("topbar").hidden = !["s2", "sPlay", "sDeath", "sMemory", "sRescue", "sReal", "s5"].includes(key);
@@ -271,7 +271,7 @@ function enterEra() {
   $("eraLocked").hidden = !locked;
   $("eraGo").hidden = locked;
   $("eraGo").textContent = fresh ? "이 시대에서 눈을 뜬다" : "이어서 건너기";
-  $("eraWait").hidden = !(locked && st.doneEvents.length);
+  $("eraWait").hidden = $("eraUnfair").hidden = !(locked && st.doneEvents.length);
   $("eraFinish").hidden = locked || !fresh || st.eraIdx < 2; // 두 시대를 건넌 뒤부터
   show("s2");
 }
@@ -1138,7 +1138,7 @@ async function submitAll() {
     choicesJson: JSON.stringify({
       v: 3, sid: S.sid, name: S.name, ban: S.ban, charName: st.charName, mode: S.mode,
       path: st.path.map(p => ({ node: p.node, pick: p.pick })), deaths: st.deathLog.map(d => d.id), dex: st.dex,
-      lampsLost: st.lampsLost, rescues: st.rescues, relics: st.relics, relicUsed: st.relicUsed, keys: st.keys, asks: st.asks, run: S.run, essayEra: st.essayEra, essay: st.essay, early: !!st.early, eras: crossedEras().map(e => e.id), orders: orderLog(), mins: eraMinutes(), ts: new Date().toISOString()
+      lampsLost: st.lampsLost, rescues: st.rescues, relics: st.relics, relicUsed: st.relicUsed, keys: st.keys, asks: st.asks, run: S.run, essayEra: st.essayEra, essay: st.essay, early: !!st.early, eras: crossedEras().map(e => e.id), orders: orderLog(), unfair: st.unfair, mins: eraMinutes(), ts: new Date().toISOString()
     })
   };
   Object.assign(payload, FocusGuard.payload());
@@ -1185,6 +1185,36 @@ async function copyOut() {
   const ok = await copyText(text);
   $("outMsg").textContent = !ok ? "복사가 안 됐어. 한 번 더 눌러 줘." : (st.submitted ? "복사했어. 필요한 곳에 붙여넣기 해." : "복사했어. 제출 버튼도 꼭 눌러 줘!");
 }
+
+/* ── 가장 억울한 죽음(1차시 끝, 반 전체가 까닭 맞히기): 고른 장면과 행동만 크게 보이고 까닭은 가린다 ── */
+let unfairList = [], unfairAt = null;
+function showUnfair() {
+  unfairList = Logic.unfairList(st, DEATHS, NODES);
+  unfairAt = null;
+  renderUnfair(); show("sUnfair");
+}
+function unNow(x) { return NODES[x.node].now || EVENTS[DEATHS[x.death].event].year; }
+function badChoice(x) { return NODES[x.node].choices.find(c => c.death === x.death); }
+function renderUnfair() {
+  const died = unfairList.length && unfairList[0].kind === "death";
+  $("unPick").hidden = !!unfairAt; $("unShow").hidden = !unfairAt;
+  if (!unfairAt) {
+    $("unTitle").textContent = died || !unfairList.length ? "💀 가장 억울한 죽음" : "😮 가장 아슬아슬했던 갈림길";
+    $("unNote").textContent = !unfairList.length ? "아직 고를 만한 갈림길이 없어." : died ? "네가 겪은 죽음에서 친구들에게 보여 줄 하나를 골라." : "한 번도 안 죽었네! 네가 고르지 않고 비켜 간 길 하나를 골라.";
+    const box = $("unList"); box.innerHTML = "";
+    unfairList.forEach((x, i) => box.appendChild(panelButton(i + 1, badChoice(x).t, unNow(x), () => { unfairAt = x; st.unfair = x; save(); renderUnfair(); window.scrollTo(0, 0); }, "show")));
+    return;
+  }
+  const d = DEATHS[unfairAt.death];
+  $("unImg").src = "scenes/" + d.event + ".webp";
+  $("unNow").textContent = "📅 " + unNow(unfairAt);
+  $("unRole").textContent = "나는 " + EVENTS[d.event].role + ".";
+  $("unAct").textContent = "«" + badChoice(unfairAt).t + "»";
+  $("unEnd").textContent = unfairAt.kind === "death" ? "이걸 골랐다가 죽었다. 왜일까?" : "이걸 골랐다면 죽었다. 왜일까?";
+  $("unWhy").hidden = true; $("unOpen").hidden = false;
+  $("unWhyT").textContent = d.why; $("unWhyP").textContent = "📖 교과서 " + d.p + "쪽";
+}
+function openUnfair() { $("unWhy").hidden = false; $("unOpen").hidden = true; $("unWhy").scrollIntoView({ behavior: noMotion() ? "auto" : "smooth", block: "nearest" }); }
 
 /* ── 자유 탐험(제출 뒤, 미리보기): 임시 상태로 움직여 제출 기록은 그대로다. 도감만 공유한다 ── */
 function renderExplore(from) {
@@ -1346,6 +1376,11 @@ function init() {
   $("s1Next").addEventListener("click", makeChar);
   $("eraGo").addEventListener("click", () => { runStep(); });
   $("eraWait").addEventListener("click", () => renderExplore("era"));
+  $("eraUnfair").addEventListener("click", showUnfair);
+  $("unOpen").addEventListener("click", openUnfair);
+  $("unOther").addEventListener("click", () => { unfairAt = null; renderUnfair(); window.scrollTo(0, 0); });
+  $("unBack").addEventListener("click", enterEra);
+  $("unBack2").addEventListener("click", enterEra);
   $("eraFinish").addEventListener("click", askFinish);
   $("keepGoing").addEventListener("click", keepGoing);
   $("orderCheck").addEventListener("click", checkOrder);

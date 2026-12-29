@@ -302,6 +302,14 @@ t('연표: 처음에 다 맞춘 학생만 칭호를 받고, 건너뛴 것은 안
   o.done = true; assert.ok(Logic.titles(st, DEATHS).includes(T));
   o.miss[0] = 1; assert.ok(!Logic.titles(st, DEATHS).includes(T)); o.miss[0] = 0; o.skipped = true; assert.ok(!Logic.titles(st, DEATHS).includes(T));
 });
+t('억울한 죽음: 겪은 것만 한 번씩, 담담한 죽음은 빼고, 안 죽었으면 비켜 간 길을 준다', () => {
+  const slipOf = tone => { for (const [id, x] of Object.entries(NODES)) for (const c of x.choices || []) { const d = DEATHS[c.death]; if (d && d.kind === 'slip' && (d.tone === 'calm') === tone) return { id, did: c.death }; } };
+  const a = slipOf(false), calm = slipOf(true), st = fresh();
+  assert.deepStrictEqual(plain(Logic.unfairList(st, DEATHS, NODES)), []);
+  st.path = [{ node: a.id }, { node: calm.id }]; let u = plain(Logic.unfairList(st, DEATHS, NODES)); assert.strictEqual(u.length, 1); assert.strictEqual(u[0].kind, 'close');
+  st.deathLog = [{ id: calm.did, node: calm.id }, { id: a.did, node: a.id }, { id: a.did, node: a.id }];
+  u = plain(Logic.unfairList(st, DEATHS, NODES)); assert.deepStrictEqual(u, [{ kind: 'death', node: a.id, death: a.did }]);
+});
 t('담담한 사건이 섞인 연표에서는 소리를 내지 않는다', () => {
   assert.ok(fs.readFileSync(path.join(dir, 'app.js'), 'utf8').includes('if (!quietOrder()) Sound.play('));
 });

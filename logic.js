@@ -21,7 +21,7 @@ const Logic = (() => {
 
   function newState() {
     return {
-      charName: "", eraIdx: 0, orders: {}, stepIdx: 0, flow: null, node: null, lamps: LAMPS,
+      charName: "", eraIdx: 0, orders: {}, unfair: null, stepIdx: 0, flow: null, node: null, lamps: LAMPS,
       flags: {}, cards: [], visited: {}, extraLook: {}, dead: {}, eventDeaths: {},
       path: [], deathLog: [], dex: [], rescues: [],
       pendingDeath: null, pendingReal: null, atEnding: false, submitted: false, explore: false,
@@ -301,6 +301,16 @@ const Logic = (() => {
     return { crossed: st.path.length, lampsLost: st.lampsLost, dex: st.dex.length, dexTotal: total, rescues: st.rescues.length };
   }
 
+  /* «가장 억울한 죽음» 후보: 이번 판에서 겪은 어긋난 죽음. 실제 피해를 다루는 담담한 죽음은 놀이로 삼지 않게 뺀다.
+     하나도 없으면 어긋난 길을 비켜 간 갈림길 */
+  function unfairList(st, deaths, nodes) {
+    const seen = {}, ds = st.deathLog.filter(d => { const x = deaths[d.id]; if (!x || x.kind !== "slip" || x.tone === "calm" || seen[d.id] || !nodes[d.node]) return false; seen[d.id] = true; return true; })
+      .map(d => ({ kind: "death", node: d.node, death: d.id }));
+    if (ds.length) return ds;
+    return st.path.filter(p => nodes[p.node]).map(p => ({ p, bad: nodes[p.node].choices.find(c => c.death && deaths[c.death].kind === "slip" && deaths[c.death].tone !== "calm") }))
+      .filter(x => x.bad).map(x => ({ kind: "close", node: x.p.node, death: x.bad.death }));
+  }
+
   /* 칭호: 수치 대신 보여 주는 성취 */
   function titles(st, deaths) {
     const out = [];
@@ -334,5 +344,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { newOrder, orderAnswer, orderPlace, orderCheck, orderNext, LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescueCause, rescueQuiz, rescue, restartEvent, summary, titles, reviewList };
+  return { unfairList, newOrder, orderAnswer, orderPlace, orderCheck, orderNext, LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescueCause, rescueQuiz, rescue, restartEvent, summary, titles, reviewList };
 })();

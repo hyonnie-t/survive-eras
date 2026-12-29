@@ -106,6 +106,7 @@
       <p id="eraLocked" class="locked" hidden>🔒 이 시대는 다음 시간에 열려. 지금까지 한 건 저장돼 있어.</p>
       <button id="eraGo" class="btn wide" type="button">이 시대에서 눈을 뜬다</button>
       <button id="eraWait" class="btn wide" type="button" hidden>기다리는 동안 안 가 본 길 가 보기</button>
+      <button id="eraUnfair" class="btn ghost wide" type="button" hidden>💀 가장 억울한 죽음 고르기</button>
       <button id="eraFinish" class="link-btn" type="button" hidden>시간이 다 됐으면, 여기까지 하고 마무리하기</button>
     </div>
   </section>
@@ -310,6 +311,26 @@
       </div>
       <button id="exploreBtn" class="btn wide" type="button" hidden>🧭 자유 탐험 — 안 가 본 길 가 보기</button>
       <button id="redoBtn" class="link-btn" type="button">처음부터 다시 하기</button>
+    </div>
+  </section>
+
+  <!-- 가장 억울한 죽음 -->
+  <section id="sUnfair" class="screen" hidden>
+    <div id="unPick" class="narrow">
+      <h2 id="unTitle" class="on-night-q"></h2>
+      <p id="unNote" class="note on-night"></p>
+      <div id="unList" class="choices"></div>
+      <button id="unBack" class="btn wide" type="button">돌아가기</button>
+    </div>
+    <div id="unShow" class="un-show" hidden>
+      <figure class="art"><img id="unImg" width="1024" height="572" alt="" decoding="async"></figure>
+      <p id="unNow" class="un-now"></p>
+      <p id="unRole" class="un-role"></p>
+      <p id="unAct" class="un-act"></p>
+      <p id="unEnd" class="un-end"></p>
+      <button id="unOpen" class="btn wide" type="button">까닭 보기</button>
+      <div id="unWhy" class="reply" role="status" hidden><p id="unWhyT"></p><p id="unWhyP" class="note"></p></div>
+      <div class="row"><button id="unOther" class="btn ghost" type="button">다른 것 고르기</button><button id="unBack2" class="btn ghost" type="button">돌아가기</button></div>
     </div>
   </section>
 
