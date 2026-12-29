@@ -245,6 +245,22 @@
     </div>
   </section>
 
+  <!-- 연표 맞추기: 마지막 글 앞 -->
+  <section id="sOrder" class="screen" hidden>
+    <div class="order">
+      <h2 class="on-night-q">일어난 순서대로 연표에 놓아 봐</h2>
+      <p id="orderHelp" class="note on-night" role="status"></p>
+      <div id="orderGrid" class="order-grid">
+        <div id="orderTray" class="o-tray"></div>
+        <ol id="orderSlots" class="o-slots" aria-label="연표"></ol>
+      </div>
+      <div id="orderWhy" class="reply" role="status" hidden><b id="orderWhyT"></b><p id="orderWhyP"></p><p id="orderWhyH"></p></div>
+      <button id="orderCheck" class="btn wide" type="button"></button>
+      <button id="orderNext" class="btn wide" type="button" hidden></button>
+      <button id="orderSkip" class="link-btn on-night-link" type="button" hidden></button>
+    </div>
+  </section>
+
   <!-- 엔딩 -->
   <section id="s6" class="screen" hidden>
     <div class="card">

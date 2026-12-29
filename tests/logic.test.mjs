@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ctx = {};
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,ASKS,QUIZ};', ctx);
-const { Logic, NODES, DEATHS, EVENTS, ERAS, ASKS, QUIZ } = ctx.X;
+vm.runInContext(fs.readFileSync(path.join(dir, 'data.js'), 'utf8') + '\n' + fs.readFileSync(path.join(dir, 'logic.js'), 'utf8') + '\n;globalThis.X={Logic,NODES,DEATHS,EVENTS,ERAS,ASKS,QUIZ,CHRON,ORDERS,WHY};', ctx);
+const { Logic, NODES, DEATHS, EVENTS, ERAS, ASKS, QUIZ, CHRON, ORDERS, WHY } = ctx.X;
 const fresh = () => JSON.parse(JSON.stringify(Logic.newState())); // 저장·불러오기를 흉내 낸다
 const reload = st => JSON.parse(JSON.stringify(st));
 let n = 0;
@@ -245,5 +245,64 @@ t('바뀌는 상황: 물음마다 맞는 사료만 통과하고, 사료를 낸 �
   }));
   const old = fresh(); delete old.asks; old.dead['1a_trial'] = ['c_hut'];
   assert.strictEqual(Logic.pickAsk(old, '1a_trial', ASKS, '30512#0'), 0);
+});
+/* ── 연표 맞추기(2026-12-29, 세계사판에서 옮김) ── */
+const plain = x => JSON.parse(JSON.stringify(x));
+t('연표: 묶음 순서가 실제 일어난 순서이고, 같은 묶음·같은 시대의 모든 짝에 까닭이 있다', () => {
+  Object.values(ORDERS).forEach(sets => {
+    const all = [].concat(...sets);
+    assert.strictEqual(new Set(all).size, all.length);
+    all.forEach((e, i) => { assert.ok(EVENTS[e] && CHRON[e], e); if (i) assert.ok(CHRON[all[i - 1]].at[1] < CHRON[e].at[0], all[i - 1] + ' ' + e); });
+    sets.forEach(x => x.forEach((a, i) => x.slice(i + 1).forEach(b => assert.ok(WHY[a + '>' + b], a + '>' + b))));
+    // 사건을 적게 하거나 일찍 마무리하면 다른 묶음끼리 섞인다. 같은 시대 짝은 «겪은 차례» 안내가 도움이 안 되니 까닭이 꼭 있어야 한다
+    all.forEach((a, i) => all.slice(i + 1).forEach(b => { if (EVENTS[a].era === EVENTS[b].era) assert.ok(WHY[a + '>' + b], '같은 시대 ' + a + '>' + b); }));
+  });
+  const used = [].concat(...Object.values(ORDERS).flat());
+  assert.deepStrictEqual(Object.keys(CHRON).sort(), used.slice().sort());
+  Object.keys(WHY).forEach(k => { const [a, b] = k.split('>'); assert.ok(used.indexOf(a) >= 0 && used.indexOf(a) < used.indexOf(b), '거꾸로이거나 안 쓰는 까닭 ' + k); });
+  Object.entries(CHRON).forEach(([e, c]) => assert.ok(!/\d{3,}|세기/.test(c.t + c.d), e + ' 카드에 때가 보임'));
+});
+t('연표: 겪은 사건만 고르게 나눠 내고, 세 장이 안 되면 건너뛴다', () => {
+  const mk = (did, n) => plain(Logic.newOrder(did, ORDERS[n])).sets;
+  const all = Object.keys(EVENTS);
+  assert.deepStrictEqual(mk(all, 1), plain(ORDERS[1])); assert.deepStrictEqual(mk(all, 2), plain(ORDERS[2])); // 긴 판: 4+4, 3+4
+  assert.deepStrictEqual(mk(['1B', '1A', '1C', '2B', '2A', '2D'], 1), [['1A', '1B', '1C'], ['2A', '2D', '2B']]); // 기본판
+  assert.deepStrictEqual(mk(['3A', '3B', '4A', '4B'], 2), [['3B', '4A', '4B']]); // 짧은 판
+  assert.strictEqual(Logic.newOrder(['3A', '3C'], ORDERS[2]).done, true);
+});
+t('연표: 모든 모드·학생에게 나오는 묶음이 3~5장이고, 나온 카드가 빠지거나 겹치지 않는다', () => {
+  for (let i = 0; i < 200; i++) [1, 2, 3].forEach(mode => {
+    const did = ERAS.flatMap(e => Logic.flowOf(e, EVENTS, mode, '30' + i + '#0')).filter(x => typeof x === 'string');
+    assert.ok(did.length >= 8);
+    [1, 2].forEach(n => {
+      const o = plain(Logic.newOrder(did, ORDERS[n])), want = [].concat(...ORDERS[n]).filter(e => did.includes(e));
+      assert.deepStrictEqual([].concat(...o.sets), want); assert.ok(o.sets.length >= 1);
+      o.sets.forEach(x => assert.ok(x.length >= 3 && x.length <= 5, x.join()));
+    });
+  });
+});
+t('연표: 두 번 틀리면 한 장을 제자리에 놓아 주고, 맞힌 카드는 안 움직이며, 어떻게 놓아도 끝난다', () => {
+  const o = plain(Logic.newOrder(['1A', '1B', '1D'], ORDERS[1]));
+  assert.strictEqual(Logic.orderCheck(o).type, 'empty');
+  ['1B', '1A', '1D'].forEach((e, i) => Logic.orderPlace(o, e, i));
+  let r = plain(Logic.orderCheck(o)); assert.deepStrictEqual(r.pair, ['1A', '1B']); assert.strictEqual(r.help, '');
+  r = Logic.orderCheck(o); assert.strictEqual(r.help, '1A'); assert.strictEqual(o.slots[0], '1A');
+  assert.strictEqual(Logic.orderPlace(o, '1A', 2), false); assert.strictEqual(Logic.orderPlace(o, '1B', 0), false);
+  const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms(a.filter((_, j) => j !== i)).map(p => [x, ...p]));
+  perms(['2A', '2C', '2D', '2B']).forEach(p => {
+    const q = plain(Logic.newOrder(['2A', '2C', '2D', '2B'], ORDERS[1])); p.forEach((e, i) => Logic.orderPlace(q, e, i));
+    let k = 0; while (true) { const c = Logic.orderCheck(q); if (c.type === 'right') break; assert.ok(WHY[c.pair.join('>')], c.pair.join('>')); assert.ok(++k < 7, p.join()); }
+    assert.deepStrictEqual(plain(q.slots), ['2A', '2C', '2D', '2B']);
+    Logic.orderNext(q); assert.strictEqual(q.done, true);
+  });
+});
+t('연표: 처음에 다 맞춘 학생만 칭호를 받고, 건너뛴 것은 안 준다', () => {
+  const st = fresh(), o = plain(Logic.newOrder(['2A', '2C', '2D'], ORDERS[1])), T = '연표를 한 번에 맞춘 사람';
+  st.orders[1] = o; assert.ok(!Logic.titles(st, DEATHS).includes(T));
+  o.done = true; assert.ok(Logic.titles(st, DEATHS).includes(T));
+  o.miss[0] = 1; assert.ok(!Logic.titles(st, DEATHS).includes(T)); o.miss[0] = 0; o.skipped = true; assert.ok(!Logic.titles(st, DEATHS).includes(T));
+});
+t('담담한 사건이 섞인 연표에서는 소리를 내지 않는다', () => {
+  assert.ok(fs.readFileSync(path.join(dir, 'app.js'), 'utf8').includes('if (!quietOrder()) Sound.play('));
 });
 console.log('통과 ' + n + '건');

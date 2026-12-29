@@ -21,13 +21,55 @@ const Logic = (() => {
 
   function newState() {
     return {
-      charName: "", eraIdx: 0, stepIdx: 0, flow: null, node: null, lamps: LAMPS,
+      charName: "", eraIdx: 0, orders: {}, stepIdx: 0, flow: null, node: null, lamps: LAMPS,
       flags: {}, cards: [], visited: {}, extraLook: {}, dead: {}, eventDeaths: {},
       path: [], deathLog: [], dex: [], rescues: [],
       pendingDeath: null, pendingReal: null, atEnding: false, submitted: false, explore: false,
       lampsLost: 0, doneEvents: [], trialMiss: [],
       relics: {}, relicUsed: {}, relicAt: {}, asks: {}, keys: [], times: {}, practice: "", early: false, essayEra: 0, essay: ""
     };
+  }
+
+  /* ── 연표 맞추기: 겪은 사건만 세 장 이상씩 묶어서. 세 장이 안 되면 건너뛴다(done). slots는 지금까지 놓은 자리 전부, fixed는 앞에서 맞혔거나 놓아 준 자리 ── */
+  function newOrder(did, stages) {
+    const all = [].concat(...stages).filter(e => did.includes(e)), out = [];
+    if (all.length < 3) return { sets: [], i: 0, slots: [], fixed: [], miss: [], done: true };
+    /* 세 장 이상씩 고르게 나눈다(8장이면 4+4, 7장이면 3+4). 남는 장은 뒤 묶음부터 */
+    const n = Math.max(1, Math.floor(all.length / 3)), base = Math.floor(all.length / n), extra = all.length % n;
+    for (let k = 0, at = 0; k < n; k++) { const len = base + (k >= n - extra ? 1 : 0); out.push(all.slice(at, at + len)); at += len; }
+    return { sets: out, i: 0, slots: out[0].map(() => null), fixed: [], miss: out.map(() => 0), done: false };
+  }
+  function orderAnswer(o) { return [].concat(...o.sets); }
+  /* 카드를 자리에 놓는다. 있던 카드는 내 카드가 있던 자리로(카드 칸에서 왔으면 카드 칸으로) 간다. to가 -1이면 카드 칸으로. 맞힌 자리는 못 바꾼다 */
+  function orderPlace(o, eid, to) {
+    const from = o.slots.indexOf(eid);
+    if (!o.sets[o.i].includes(eid) || o.fixed.includes(from) || o.fixed.includes(to) || to >= o.slots.length) return false;
+    if (to < 0) { if (from >= 0) o.slots[from] = null; return true; }
+    const was = o.slots[to];
+    if (from >= 0) o.slots[from] = was;
+    o.slots[to] = eid;
+    return true;
+  }
+  /* 틀리면 이웃한 두 자리 가운데 뒤집힌 첫 짝을 [먼저인 것, 나중인 것]으로 준다. 두 번째 틀릴 때부터는 한 장을 제자리에 놓아 준다(help) */
+  function orderCheck(o) {
+    if (o.slots.some(x => !x)) return { type: "empty" };
+    const ans = orderAnswer(o), at = e => ans.indexOf(e);
+    const k = o.slots.findIndex((e, i) => i + 1 < o.slots.length && at(e) > at(o.slots[i + 1]));
+    if (k < 0) { o.fixed = o.slots.map((e, i) => i); return { type: "right" }; }
+    const r = { type: "wrong", pair: [o.slots[k + 1], o.slots[k]], help: "" };
+    o.miss[o.i] += 1;
+    if (o.miss[o.i] >= 2) {
+      const w = o.slots.findIndex((e, i) => e !== ans[i]);
+      r.help = ans[w];
+      orderPlace(o, ans[w], w);
+      o.fixed.push(w);
+    }
+    return r;
+  }
+  function orderNext(o) {
+    if (o.i + 1 >= o.sets.length) { o.done = true; return; }
+    o.i += 1;
+    o.slots = o.slots.concat(o.sets[o.i].map(() => null));
   }
 
   /* 씨앗으로 0 ~ n-1 가운데 하나. 같은 씨앗이면 늘 같은 값 */
@@ -268,6 +310,8 @@ const Logic = (() => {
     if (Object.keys(st.relicUsed).length) out.push("지난 생의 유품으로 길을 찾은 사람");
     if (st.keys.length) out.push("사료로 새 길을 연 사람");
     if (slips.length && slips.every(k => st.dex.includes(k))) out.push("어긋난 죽음을 모두 본 사람");
+    const os = Object.values(st.orders || {}).filter(o => o.done && !o.skipped && o.sets.length);
+    if (os.length && os.every(o => o.miss.every(m => !m))) out.push("연표를 한 번에 맞춘 사람");
     return out;
   }
 
@@ -290,5 +334,5 @@ const Logic = (() => {
     return out.map((x, i) => [x, i]).sort((a, b) => (a[0].era - b[0].era) || (a[1] - b[1])).map(a => a[0]); // 시대 순서대로
   }
 
-  return { LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescueCause, rescueQuiz, rescue, restartEvent, summary, titles, reviewList };
+  return { newOrder, orderAnswer, orderPlace, orderCheck, orderNext, LAMPS, hash, shuffled, newState, pickOf, flowOf, fixFlow, savedFlow, pickAsk, askNode, isLocked, leaveRelic, relicFor, relicPath, uptoOn, relicTrial, relicLamp, addDex, showWhisper, choose, recordPath, lookLimit, canVisit, visit, trialCard, trialNoEvidence, rescueCheck, rescueCause, rescueQuiz, rescue, restartEvent, summary, titles, reviewList };
 })();

@@ -56,6 +56,17 @@ Object.entries(EVENTS).forEach(([eid, ev]) => {
 });
 Object.keys(NODES).forEach(id => { if (!seen.has(id)) err(2, `닿지 않는 노드 ${id}`); });
 
+/* 같은 이름을 두 번 쓰면 뒤엣것이 앞엣것을 조용히 덮어쓴다(2026-12-29) */
+{
+  const twice = {}; let block = '';
+  fs.readFileSync(path.join(dir, 'data.js'), 'utf8').split(/\r?\n/).forEach(l => {
+    const b = l.match(/^const (\w+) = \{/); if (b) block = b[1];
+    if (/^\};/.test(l)) block = '';
+    const k = block && l.match(/^ {2}"?([^\s":{]+)"?: /); if (!k) return;
+    const id = block + '.' + k[1]; if (twice[id]) err(9, '이름이 겹침 ' + id); twice[id] = true;
+  });
+}
+
 // 3. 시대 진행표: 모든 사건이 한 번씩, 공통 2개, 끝에 유품 1번, 글쓰기 질문 1개
 const inFlow = ERAS.flatMap(e => e.flow.filter(f => typeof f === 'string'));
 Object.keys(EVENTS).forEach(e => { if (inFlow.filter(x => x === e).length !== 1) err(3, `사건 ${e}가 진행표에 ${inFlow.filter(x => x === e).length}번`); });
